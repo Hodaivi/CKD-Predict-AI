@@ -44,5 +44,5 @@ Thumbs.db
 .idea/
 
 # Keep the trained ML model artifact & manifest for immediate local/Docker run
-!CKD_Predict_AI_Backend_Buoc6/app/model/ckd_step4_ckd-8_rf.joblib
-!CKD_Predict_AI_Backend_Buoc6/app/model/manifest.json
+!CKD_Predict_AI_Backend/app/model/ckd_step4_ckd-8_rf.joblib
+!CKD_Predict_AI_Backend/app/model/manifest.json

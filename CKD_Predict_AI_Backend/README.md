@@ -6,14 +6,14 @@
 
 - Windows 10/11, VS Code, Python **3.13** 64-bit (mô hình gốc huấn luyện với Python 3.13.18 và scikit-learn 1.6.1).
 - Chỉ mở model `.joblib` đi kèm từ nguồn tin cậy; joblib có thể thực thi mã tùy ý khi load tệp không đáng tin.
-- Chạy **trong thư mục `CKD_Predict_AI_Backend_Buoc6`**.
+- Chạy **trong thư mục `CKD_Predict_AI_Backend`**.
 
 ## Cài đặt trên Windows PowerShell
 
 > **Lưu ý trong workspace tích hợp hiện tại:** Virtual environment `.venv` dùng chung đang được đặt tại thư mục gốc cha (`..\.venv\Scripts\python.exe`), hoặc bạn có thể chạy script `..\start-local.ps1` ở thư mục gốc. Nếu tự thiết lập độc lập bên trong thư mục Backend, dùng bộ lệnh bên dưới:
 
 ```powershell
-cd CKD_Predict_AI_Backend_Buoc6
+cd CKD_Predict_AI_Backend
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip

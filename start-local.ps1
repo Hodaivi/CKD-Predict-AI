@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Khởi động an toàn CKD Predict AI cục bộ (FastAPI Backend + React Frontend).
@@ -10,7 +10,7 @@
 $ErrorActionPreference = 'Stop'
 
 $WorkspaceRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$BackendDir = Join-Path $WorkspaceRoot 'CKD_Predict_AI_Backend_Buoc6'
+$BackendDir = Join-Path $WorkspaceRoot 'CKD_Predict_AI_Backend'
 $FrontendDir = Join-Path $WorkspaceRoot 'ckd-predict-frontend'
 $PythonExe = Join-Path $WorkspaceRoot '.venv\Scripts\python.exe'
 
