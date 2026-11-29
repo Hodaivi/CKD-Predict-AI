@@ -121,6 +121,15 @@
   max-width: 760px;
   margin-inline: auto;
   padding-inline: var(--space-5);
+  overflow-x: clip;
+}
+
+.wizard-step-forward {
+  animation: wizardSlideFromRight 300ms var(--ease-out-expo) both;
+}
+
+.wizard-step-backward {
+  animation: wizardSlideFromLeft 300ms var(--ease-out-expo) both;
 }
 
 /* Progress Bar */
@@ -160,10 +169,32 @@
 }
 
 .wizard-progress-fill {
+  position: relative;
   height: 100%;
-  background-color: var(--color-primary);
+  background: linear-gradient(90deg, #0d9488 0%, #14b8a6 100%);
   border-radius: var(--radius-full);
-  transition: width 220ms var(--ease-editorial);
+  transition: width 500ms var(--ease-out-expo);
+}
+
+.wizard-progress-fill.has-progress {
+  box-shadow: 0 0 10px rgba(20, 184, 166, 0.38);
+}
+
+.wizard-progress-fill.has-progress::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at right center,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(45, 212, 191, 0.65) 55%,
+    transparent 100%
+  );
+  animation: progressTipGlow 1.8s ease-in-out infinite;
 }
 
 /* Focused Single-Task Surface */
@@ -358,11 +389,20 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  transition: background-color var(--transition-fast);
+  transition:
+    background-color 180ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 180ms var(--ease-out-expo);
 }
 
 .guide-toggle-btn:hover {
   background-color: var(--color-teal-soft);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-xs);
+}
+
+.guide-toggle-btn:active {
+  transform: scale(0.98);
 }
 
 .guide-panel {
@@ -539,8 +579,10 @@
   touch-action: manipulation;
   scroll-margin-top: 100px;
   transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast);
+    border-color 180ms var(--ease-out-expo),
+    background-color 180ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 180ms var(--ease-out-expo);
 }
 
 .wizard-albumin-label {
@@ -550,12 +592,19 @@
 
 .wizard-albumin-card:hover {
   background-color: var(--color-sage-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.wizard-albumin-card:active {
+  transform: scale(0.98);
 }
 
 .wizard-albumin-card.is-selected {
   border-color: var(--color-primary);
   background-color: var(--color-teal-soft);
   color: var(--color-primary-hover);
+  box-shadow: 0 2px 10px rgba(15, 118, 110, 0.12);
 }
 
 .wizard-radio-card {
@@ -573,18 +622,27 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast);
+    border-color 180ms var(--ease-out-expo),
+    background-color 180ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 180ms var(--ease-out-expo);
 }
 
 .wizard-radio-card:hover {
   background-color: var(--color-sage-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.wizard-radio-card:active {
+  transform: scale(0.98);
 }
 
 .wizard-radio-card.is-selected {
   border-color: var(--color-primary);
   background-color: var(--color-teal-soft);
   color: var(--color-primary-hover);
+  box-shadow: 0 2px 10px rgba(15, 118, 110, 0.12);
 }
 
 .wizard-radio-input {
@@ -660,11 +718,21 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  transition:
+    background-color 180ms var(--ease-out-expo),
+    border-color 180ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 180ms var(--ease-out-expo);
 }
 
 .wizard-unknown-btn:hover {
   background-color: var(--color-sage-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xs);
+}
+
+.wizard-unknown-btn:active {
+  transform: scale(0.98);
 }
 
 .wizard-unknown-btn[aria-pressed='true'] {
@@ -693,12 +761,17 @@
   background-color: #fffbeb;
   border: 2px solid #d97706;
   color: #78350f;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.wizard-exit-dialog[open] {
+  animation: modalDialogPop 240ms var(--ease-out-expo) both;
 }
 
 .wizard-exit-dialog::backdrop {
   background-color: rgba(22, 36, 33, 0.45);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(4px);
+  animation: modalBackdropFade 200ms ease both;
 }
 
 .wizard-exit-dialog-title {
@@ -825,10 +898,22 @@
   font-size: 0.95rem;
   flex-shrink: 0;
   scroll-margin-top: 100px;
+  transition:
+    background-color 180ms var(--ease-out-expo),
+    border-color 180ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 180ms var(--ease-out-expo);
 }
 
-.wizard-review-edit-btn:hover {
+.wizard-review-edit-btn:hover:not(:disabled) {
   background-color: var(--color-sage-soft);
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-xs);
+}
+
+.wizard-review-edit-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .wizard-final-confirm {
@@ -861,28 +946,67 @@
 
 .wizard-loading-panel {
   margin-top: var(--space-4);
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background-color: var(--color-info-bg);
-  border: 1.5px solid var(--color-primary);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #f0fdfa 0%, #f8fafc 100%);
+  border: 1.5px solid #5eead4;
   color: var(--color-ink);
+  box-shadow: var(--shadow-sm);
+  animation: viewFadeSlideUp 260ms var(--ease-out-expo) both;
 }
 
 .wizard-loading-header {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.wizard-analyzing-emblem {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .wizard-spinner {
-  width: 24px;
-  height: 24px;
-  margin-top: 3px;
+  position: absolute;
+  inset: 0;
+  width: 48px;
+  height: 48px;
+  margin: 0;
   border-radius: 50%;
-  border: 3px solid var(--color-border-strong);
-  border-top-color: var(--color-primary);
+  border: 3px solid #ccfbf1;
+  border-top-color: #0d9488;
   flex-shrink: 0;
-  animation: wizard-spin 0.9s linear infinite;
+  animation: wizard-spin 0.95s linear infinite;
+}
+
+.wizard-analyzing-heart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0f766e;
+  animation: medicalHeartbeat 1.25s ease-in-out infinite;
+}
+
+.wizard-analyzing-bar {
+  margin-top: var(--space-3);
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background-color: #ccfbf1;
+  overflow: hidden;
+}
+
+.wizard-analyzing-bar-fill {
+  width: 45%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #0d9488, #14b8a6, transparent);
+  animation: analyzingShimmer 1.3s ease-in-out infinite;
 }
 
 @keyframes wizard-spin {
@@ -1072,6 +1196,10 @@
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.3;
+  transition:
+    background-color 240ms var(--ease-out-expo),
+    border-color 240ms var(--ease-out-expo),
+    color 240ms var(--ease-out-expo);
 }
 
 .wizard-phase-pill.is-current {
@@ -1138,20 +1266,27 @@
   text-align: left;
   cursor: pointer;
   transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast),
-    box-shadow var(--transition-fast);
+    border-color 180ms var(--ease-out-expo),
+    background-color 180ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 180ms var(--ease-out-expo);
 }
 
 .mode-card:hover {
   border-color: var(--color-primary);
   background: var(--color-surface);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.mode-card:active {
+  transform: scale(0.98);
 }
 
 .mode-card.is-active {
   border-color: var(--color-primary);
   background: var(--color-sage-soft);
-  box-shadow: 0 0 0 2px rgba(15, 92, 86, 0.12);
+  box-shadow: 0 0 0 2px rgba(15, 92, 86, 0.12), var(--shadow-xs);
 }
 
 .mode-card-tag {
@@ -1211,12 +1346,20 @@
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  transition:
+    background-color 180ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 180ms var(--ease-out-expo);
 }
 
 .preset-btn:hover {
   background: #e9f5f0;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xs);
+}
+
+.preset-btn:active {
+  transform: scale(0.98);
 }
 
 .preset-btn--elevated {
@@ -1426,7 +1569,20 @@
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 200ms var(--ease-out-expo),
+    border-color 200ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 160ms var(--ease-out-expo);
+}
+
+.quick-switch:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-xs);
+}
+
+.quick-switch:active {
+  transform: scale(0.98);
 }
 
 .quick-switch-thumb {
@@ -1435,7 +1591,7 @@
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s ease;
+  transition: transform 200ms var(--ease-out-expo);
 }
 
 .quick-switch.is-on {

@@ -1,4 +1,5 @@
 import type { BiologicalSex } from '../../types/ckd.ts'
+import { useCountUp } from '../../utils/useCountUp.ts'
 
 interface EgfrCardProps {
   egfrValue: number
@@ -35,7 +36,9 @@ export function EgfrCard({
 }: EgfrCardProps) {
   const stageCode = extractStageCode(egfrStage)
   const toneClass = getStageToneClass(stageCode)
-  const formattedVal = String(egfrValue).replace('.', ',')
+  const decimals = Number.isInteger(egfrValue) ? 0 : 1
+  const animatedEgfr = useCountUp(egfrValue, { durationMs: 1000, decimals })
+  const formattedVal = String(animatedEgfr).replace('.', ',')
   const genderLabel = gender === 'female' ? 'Nữ' : gender === 'male' ? 'Nam' : null
 
   return (

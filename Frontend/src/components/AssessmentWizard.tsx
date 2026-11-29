@@ -8,6 +8,7 @@ import { INDICATOR_GUIDES } from '../config/indicatorGuides.ts'
 import { ApiError } from '../services/apiClient.ts'
 import { predictCkd } from '../services/ckdApi.ts'
 import type { BiologicalSex, CkdFieldName, CkdPredictPayload } from '../types/ckd.ts'
+import { prefersReducedMotion } from '../utils/useCountUp.ts'
 import {
   assessmentWizardReducer,
   countCompletedFields,
@@ -63,6 +64,7 @@ export function AssessmentWizard({
     useState<AssessmentMode>(initialMode)
   const [gender, setGender] = useState<BiologicalSex | ''>('')
   const [genderError, setGenderError] = useState<string | null>(null)
+  const [stepDirection, setStepDirection] = useState<'forward' | 'backward'>('forward')
 
   const stepHeadingRef = useRef<HTMLHeadingElement>(null)
   const dialogTriggerRef = useRef<HTMLElement | null>(null)
@@ -175,6 +177,7 @@ export function AssessmentWizard({
     setGenderError(null)
 
     if (mode === 'restart') {
+      setStepDirection('backward')
       dispatch({ type: 'RESTART_ASSESSMENT' })
       return
     }
@@ -194,6 +197,7 @@ export function AssessmentWizard({
       }
       return
     }
+    setStepDirection('forward')
     dispatch({ type: 'VALIDATE_AND_ADVANCE_STEP' })
     if (!outcome.ok) {
       if (outcome.focusTarget === 'warning_confirm') {
@@ -237,11 +241,33 @@ export function AssessmentWizard({
     const apiPayload: CkdPredictPayload = gender
       ? { ...prep.payload, gender }
       : prep.payload
+    const startedAt = Date.now()
 
     try {
       const result = await predictCkd(apiPayload, {
         signal: controller.signal,
       })
+
+      const minTransitionMs = prefersReducedMotion() ? 0 : 700
+      const remainingMs = minTransitionMs - (Date.now() - startedAt)
+      if (remainingMs > 0 && !controller.signal.aborted) {
+        await new Promise<void>((resolve) => {
+          const timerId = window.setTimeout(() => {
+            controller.signal.removeEventListener('abort', onAbort)
+            resolve()
+          }, remainingMs)
+          const onAbort = () => {
+            window.clearTimeout(timerId)
+            resolve()
+          }
+          controller.signal.addEventListener('abort', onAbort, { once: true })
+        })
+      }
+
+      if (controller.signal.aborted) {
+        return
+      }
+
       dispatch({
         type: 'SUBMIT_SUCCESS',
         requestId,
@@ -392,6 +418,7 @@ export function AssessmentWizard({
               }}
               onSwitchToDeepAssessment={() => {
                 setAssessmentMode('deep')
+                setStepDirection('forward')
                 dispatch({ type: 'START_QUESTIONS' })
               }}
               onOpenHistory={onOpenHistory}
@@ -413,7 +440,11 @@ export function AssessmentWizard({
 
               {/* Màn hình giới thiệu ngắn + Chọn luồng đánh giá */}
               {currentStep === WIZARD_STEP_INTRO && (
-                <section className="wizard-panel" aria-labelledby="wizard-intro-heading">
+                <section
+                  key="wizard-intro"
+                  className="wizard-panel view-transition-enter"
+                  aria-labelledby="wizard-intro-heading"
+                >
                   <h1
                     id="wizard-intro-heading"
                     ref={stepHeadingRef}
@@ -492,6 +523,7 @@ export function AssessmentWizard({
                         onClick={() => {
                           setGender('male')
                           setGenderError(null)
+                          setStepDirection('forward')
                           dispatch({ type: 'LOAD_SAMPLE_PRESET', values: preset.values })
                         }}
                       >
@@ -530,7 +562,10 @@ export function AssessmentWizard({
                       <button
                         type="button"
                         className="btn btn-primary"
-                        onClick={() => dispatch({ type: 'START_QUESTIONS' })}
+                        onClick={() => {
+                          setStepDirection('forward')
+                          dispatch({ type: 'START_QUESTIONS' })
+                        }}
                       >
                         <span>Bắt đầu kiểm tra</span>
                         <ArrowRightIcon size={20} />
@@ -542,7 +577,15 @@ export function AssessmentWizard({
 
               {/* Màn hình 8 câu hỏi chuyên biệt (hỗ trợ cả chế độ chỉnh sửa trực tiếp từ Review) */}
               {currentField && currentFieldName && (
-                <section className="wizard-panel" aria-labelledby="wizard-step-heading">
+                <section
+                  key={`wizard-step-${currentStep}`}
+                  className={`wizard-panel ${
+                    stepDirection === 'backward'
+                      ? 'wizard-step-backward'
+                      : 'wizard-step-forward'
+                  }`}
+                  aria-labelledby="wizard-step-heading"
+                >
                   <form
                     onSubmit={(e) => {
                       e.preventDefault()
@@ -582,6 +625,7 @@ export function AssessmentWizard({
                             onClick={() => {
                               setGender('male')
                               setGenderError(null)
+                              setStepDirection('forward')
                               dispatch({
                                 type: 'LOAD_SAMPLE_PRESET',
                                 values: preset.values,
@@ -746,7 +790,10 @@ export function AssessmentWizard({
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    onClick={() => dispatch({ type: 'PREVIOUS_STEP' })}
+                    onClick={() => {
+                      setStepDirection('backward')
+                      dispatch({ type: 'PREVIOUS_STEP' })
+                    }}
                   >
                     {editingFromReview ? 'Hủy sửa' : 'Quay lại'}
                   </button>
@@ -770,6 +817,7 @@ export function AssessmentWizard({
           {/* Màn hình Review tích hợp FastAPI */}
           {currentStep === WIZARD_STEP_REVIEW && (
             <AssessmentReview
+              animClassName="wizard-step-forward"
               formValues={formValues}
               gender={gender || undefined}
               unknownFields={unknownFields}
@@ -784,6 +832,7 @@ export function AssessmentWizard({
               headingRef={stepHeadingRef}
               onEditField={(fieldName, stepIndex) => {
                 abortInFlightRequest()
+                setStepDirection('backward')
                 dispatch({ type: 'START_DIRECT_EDIT', fieldName, stepIndex })
               }}
               onFinalConfirmChange={(checked) => {
@@ -792,6 +841,7 @@ export function AssessmentWizard({
               }}
               onBackToLastQuestion={() => {
                 abortInFlightRequest()
+                setStepDirection('backward')
                 dispatch({ type: 'BACK_TO_LAST_QUESTION' })
               }}
               onConfirmSubmit={handleConfirmAndSubmit}

@@ -6,11 +6,13 @@ import type {
   CkdPredictPayload,
   CkdPredictResponse,
 } from '../../types/ckd.ts'
+import { useCountUp } from '../../utils/useCountUp.ts'
 
 interface WhatIfSimulatorProps {
   originalPayload: CkdPredictPayload
   originalResult: CkdPredictResponse
   gender?: BiologicalSex
+  className?: string
 }
 
 interface SimValues {
@@ -29,6 +31,7 @@ export function WhatIfSimulator({
   originalPayload,
   originalResult,
   gender,
+  className,
 }: WhatIfSimulatorProps) {
   const [simValues, setSimValues] = useState<SimValues>(() => ({
     bp: originalPayload.bp,
@@ -124,6 +127,11 @@ export function WhatIfSimulator({
   const originalPct = Math.round(originalResult.probability_model_ckd * 100)
   const activeResult = isModified && simResult ? simResult : originalResult
   const simPct = Math.round(activeResult.probability_model_ckd * 100)
+  const animatedSimPct = useCountUp(simPct, {
+    durationMs: 420,
+    decimals: 0,
+    startFromZero: false,
+  })
   const deltaPct = simPct - originalPct
 
   const bpMin = Math.min(60, Math.floor(originalPayload.bp))
@@ -138,7 +146,7 @@ export function WhatIfSimulator({
   return (
     <section
       id="whatif-simulator-card"
-      className="result-card whatif-card no-print"
+      className={`result-card whatif-card no-print ${className ?? ''}`.trim()}
       aria-labelledby="whatif-heading"
     >
       <div className="whatif-header">
@@ -192,7 +200,7 @@ export function WhatIfSimulator({
               deltaPct < 0 ? 'is-improved' : deltaPct > 0 ? 'is-higher' : ''
             }`}
           >
-            {simPct}%
+            {animatedSimPct}%
           </strong>
           {activeResult.egfr_value != null && (
             <span id="whatif-sim-egfr" className="whatif-compare-sub">
@@ -214,15 +222,20 @@ export function WhatIfSimulator({
                 : 'is-neutral'
         }`}
       >
-        {!isModified
-          ? 'Kéo bất kỳ thanh trượt nào bên dưới để mô phỏng sự thay đổi chỉ số sức khỏe.'
-          : simLoading
-            ? 'Đang tính toán mức nguy cơ giả lập...'
-            : deltaPct < 0
-              ? `Giảm từ ${originalPct}% xuống còn ${simPct}% — Giảm ${Math.abs(deltaPct)}% nguy cơ`
-              : deltaPct > 0
-                ? `Tăng từ ${originalPct}% lên ${simPct}% (+${deltaPct}% mức nguy cơ)`
-                : `Mức nguy cơ giữ nguyên ở ${simPct}% với tổ hợp chỉ số này`}
+        <span
+          key={`delta-${isModified}-${simLoading ? 'busy' : `${simPct}-${deltaPct}`}`}
+          className={`whatif-delta-content ${isModified && !simLoading ? 'is-bouncing' : ''}`}
+        >
+          {!isModified
+            ? 'Kéo bất kỳ thanh trượt nào bên dưới để mô phỏng sự thay đổi chỉ số sức khỏe.'
+            : simLoading
+              ? 'Đang tính toán mức nguy cơ giả lập...'
+              : deltaPct < 0
+                ? `Giảm từ ${originalPct}% xuống còn ${simPct}% — Giảm ${Math.abs(deltaPct)}% nguy cơ`
+                : deltaPct > 0
+                  ? `Tăng từ ${originalPct}% lên ${simPct}% (+${deltaPct}% mức nguy cơ)`
+                  : `Mức nguy cơ giữ nguyên ở ${simPct}% với tổ hợp chỉ số này`}
+        </span>
       </div>
 
       {simError && (

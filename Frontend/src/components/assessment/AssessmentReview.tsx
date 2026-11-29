@@ -9,8 +9,10 @@ import type {
   CkdValidationErrors,
 } from '../../types/ckd.ts'
 import { validateField } from '../../utils/validation.ts'
+import { HeartPulseIcon } from '../Icons.tsx'
 
 interface AssessmentReviewProps {
+  animClassName?: string
   formValues: CkdFormValues
   gender?: BiologicalSex
   unknownFields: Partial<Record<CkdFieldName, boolean>>
@@ -136,6 +138,7 @@ function getFormattedEntry(
 }
 
 export function AssessmentReview({
+  animClassName,
   formValues,
   gender,
   unknownFields,
@@ -277,7 +280,10 @@ export function AssessmentReview({
   const firstError = Object.values(reviewErrors)[0] || finalConfirmError
 
   return (
-    <section className="wizard-panel" aria-labelledby="wizard-review-heading">
+    <section
+      className={`wizard-panel ${animClassName ?? ''}`.trim()}
+      aria-labelledby="wizard-review-heading"
+    >
       <h1
         id="wizard-review-heading"
         ref={headingRef}
@@ -337,16 +343,24 @@ export function AssessmentReview({
           aria-live="polite"
         >
           <div className="wizard-loading-header">
-            <span className="wizard-spinner" aria-hidden="true" />
+            <span className="wizard-analyzing-emblem" aria-hidden="true">
+              <span className="wizard-spinner" />
+              <span className="wizard-analyzing-heart">
+                <HeartPulseIcon size={20} />
+              </span>
+            </span>
             <div>
               <p className="wizard-loading-title">
-                Đang phân tích 8 chỉ số sức khỏe thận của bạn...
+                Đang tổng hợp các chỉ số và đối chiếu mức độ an toàn...
               </p>
               <p className="wizard-loading-sub">
-                Vui lòng đợi trong giây lát, hệ thống đang tổng hợp kết quả và lời khuyên
-                phù hợp.
+                Hệ thống đang phân tích 8 chỉ số sức khỏe thận và tính toán độ lọc cầu
+                thận (eGFR) cho bạn.
               </p>
             </div>
+          </div>
+          <div className="wizard-analyzing-bar" aria-hidden="true">
+            <div className="wizard-analyzing-bar-fill" />
           </div>
           <div className="wizard-loading-actions">
             <button

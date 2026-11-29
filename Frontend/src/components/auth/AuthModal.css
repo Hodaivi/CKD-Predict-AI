@@ -7,7 +7,8 @@
   justify-content: center;
   padding: 20px;
   background-color: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(4px);
+  animation: modalBackdropFade 220ms var(--ease-out-expo) both;
 }
 
 .auth-modal {
@@ -19,7 +20,8 @@
   border: 1px solid #d8e9e2;
   background-color: #ffffff;
   padding: 28px;
-  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.16);
+  box-shadow: var(--shadow-lg);
+  animation: modalDialogPop 260ms var(--ease-out-expo) both;
 }
 
 .auth-modal-header {
@@ -74,11 +76,19 @@
   background-color: #ffffff;
   color: #475569;
   flex-shrink: 0;
+  transition:
+    background-color 180ms var(--ease-out-expo),
+    color 180ms var(--ease-out-expo),
+    transform 150ms var(--ease-out-expo);
 }
 
 .auth-close-btn:hover {
   background-color: #f8fafc;
   color: #1e293b;
+}
+
+.auth-close-btn:active {
+  transform: scale(0.96);
 }
 
 .auth-tabs {
@@ -100,6 +110,15 @@
   font-size: 0.95rem;
   font-weight: 600;
   color: #475569;
+  transition:
+    background-color 180ms var(--ease-out-expo),
+    color 180ms var(--ease-out-expo),
+    box-shadow 180ms var(--ease-out-expo),
+    transform 150ms var(--ease-out-expo);
+}
+
+.auth-tab:active {
+  transform: scale(0.98);
 }
 
 .auth-tab.is-active {
@@ -127,6 +146,7 @@
   flex-direction: column;
   gap: 15px;
   margin-top: 4px;
+  animation: viewFadeSlideUp 220ms var(--ease-out-expo) both;
 }
 
 .auth-google-section {
@@ -201,6 +221,19 @@
   color: #0f766e;
   font-size: 0.85rem;
   font-weight: 600;
+  transition:
+    background-color 180ms var(--ease-out-expo),
+    border-color 180ms var(--ease-out-expo),
+    transform 150ms var(--ease-out-expo);
+}
+
+.auth-toggle-pw:hover {
+  background-color: #f0fdfa;
+  border-color: #99f6e4;
+}
+
+.auth-toggle-pw:active {
+  transform: scale(0.98);
 }
 
 .auth-error {
@@ -290,6 +323,7 @@
 
 .auth-forgot-panel {
   margin-top: 18px;
+  animation: viewFadeSlideUp 220ms var(--ease-out-expo) both;
 }
 
 .auth-forgot-desc {

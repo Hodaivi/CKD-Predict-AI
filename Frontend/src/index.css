@@ -56,10 +56,11 @@
   --radius-xl: 24px;
   --radius-full: 9999px;
 
-  /* Shadows */
-  --shadow-xs: 0 1px 2px rgba(22, 36, 33, 0.04);
-  --shadow-sm: 0 4px 16px rgba(15, 92, 86, 0.06), 0 1px 3px rgba(22, 36, 33, 0.04);
-  --shadow-md: 0 12px 32px rgba(15, 92, 86, 0.09), 0 2px 8px rgba(22, 36, 33, 0.04);
+  /* Shadows (Soft Layered Elevation on #F8FAFC) */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 118, 110, 0.02);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04), 0 8px 24px -4px rgba(15, 118, 110, 0.07);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06), 0 16px 36px -6px rgba(15, 118, 110, 0.11);
+  --shadow-lg: 0 10px 24px rgba(15, 23, 42, 0.08), 0 24px 48px -8px rgba(15, 118, 110, 0.14);
 
   /* Layout */
   --container-max: 1160px;
@@ -67,6 +68,7 @@
 
   /* Motion */
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --transition-fast: 160ms var(--ease-editorial);
   --transition-base: 260ms var(--ease-editorial);
 }
@@ -205,6 +207,143 @@ button {
   }
 }
 
+@keyframes viewFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wizardSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes wizardSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes modalBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalDialogPop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes resultCascadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes medicalHeartbeat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(1.12);
+  }
+  45% {
+    transform: scale(0.97);
+  }
+  65% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes progressTipGlow {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes deltaBadgeBounce {
+  0% {
+    transform: scale(0.97);
+  }
+  45% {
+    transform: scale(1.025);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes analyzingShimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(240%);
+  }
+}
+
+.view-transition-enter {
+  animation: viewFadeSlideUp 280ms var(--ease-out-expo) both;
+}
+
+.reveal-block {
+  animation: resultCascadeIn 440ms var(--ease-out-expo) both;
+}
+
+.reveal-delay-0 {
+  animation-delay: 0ms;
+}
+
+.reveal-delay-1 {
+  animation-delay: 120ms;
+}
+
+.reveal-delay-2 {
+  animation-delay: 240ms;
+}
+
+.reveal-delay-3 {
+  animation-delay: 320ms;
+}
+
 [data-enter] {
   animation: heroFadeUp 560ms var(--ease-editorial) both;
 }
@@ -220,8 +359,14 @@ button {
   }
 
   [data-enter],
-  [data-enter='delay'] {
+  [data-enter='delay'],
+  .view-transition-enter,
+  .reveal-block,
+  .wizard-step-forward,
+  .wizard-step-backward {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   *,
@@ -236,5 +381,22 @@ button {
 @media print {
   .no-print {
     display: none !important;
+  }
+
+  [data-enter],
+  .view-transition-enter,
+  .reveal-block,
+  .wizard-step-forward,
+  .wizard-step-backward,
+  .result-panel,
+  .result-summary-card,
+  .result-card,
+  .result-comparison-grid,
+  .result-disclaimer-box,
+  .quick-result-box {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

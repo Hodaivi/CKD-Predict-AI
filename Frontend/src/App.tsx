@@ -329,8 +329,9 @@ function App() {
         </nav>
 
         <main id="figma-main-content" className="figma-content">
-          {view === 'home' && (
-            <div className="figma-home-stack">
+          <div key={view} className="view-transition-enter">
+            {view === 'home' && (
+              <div className="figma-home-stack">
               <div className="figma-top-kicker">
                 <span className="figma-kicker-dot" aria-hidden="true" />
                 <span>Ngày mai khỏe mạnh hơn bắt đầu từ hôm nay</span>
@@ -507,6 +508,7 @@ function App() {
               onStartAssessment={(mode) => startAssessment(mode, false)}
             />
           )}
+          </div>
 
           <footer className="figma-footer no-print">
             <span>

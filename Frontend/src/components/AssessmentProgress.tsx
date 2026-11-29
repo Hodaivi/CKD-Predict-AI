@@ -65,7 +65,7 @@ export function AssessmentProgress({
         aria-valuetext={`${clampedCompleted} trên ${totalQuestions} thông số đã hoàn thành (${percentage}%)`}
       >
         <div
-          className="wizard-progress-fill"
+          className={`wizard-progress-fill ${percentage > 0 ? 'has-progress' : ''}`}
           style={{ width: `${percentage}%` }}
         />
       </div>

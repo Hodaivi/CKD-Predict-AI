@@ -10,8 +10,8 @@
 $ErrorActionPreference = 'Stop'
 
 $WorkspaceRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$BackendDir = Join-Path $WorkspaceRoot 'CKD_Predict_AI_Backend'
-$FrontendDir = Join-Path $WorkspaceRoot 'ckd-predict-frontend'
+$BackendDir = Join-Path $WorkspaceRoot 'Backend'
+$FrontendDir = Join-Path $WorkspaceRoot 'Frontend'
 $PythonExe = Join-Path $WorkspaceRoot '.venv\Scripts\python.exe'
 
 Write-Host '=== CKD Predict AI – Local Launcher (Research Prototype) ===' -ForegroundColor Cyan

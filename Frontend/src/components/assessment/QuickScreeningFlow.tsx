@@ -194,7 +194,10 @@ export function QuickScreeningFlow({
     : null
 
   return (
-    <section className="wizard-panel" aria-labelledby="quick-screening-heading">
+    <section
+      className="wizard-panel view-transition-enter"
+      aria-labelledby="quick-screening-heading"
+    >
       <div className="quick-badge-row">
         <span className="quick-mode-pill">
           <ShieldCheckIcon size={16} />
@@ -324,7 +327,7 @@ export function QuickScreeningFlow({
       {result && quickSummaryCopy && (
         <section
           id="quick-screening-result"
-          className={`quick-result-box quick-result-box--${result.screening_level}`}
+          className={`quick-result-box quick-result-box--${result.screening_level} reveal-block`}
           aria-live="polite"
         >
           <div className="quick-result-header">

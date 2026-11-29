@@ -1,11 +1,24 @@
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { FactorContribution } from '../../types/ckd.ts'
+import { prefersReducedMotion } from '../../utils/useCountUp.ts'
 
 interface FactorImpactChartProps {
   factors: FactorContribution[]
   method?: string
+  className?: string
 }
 
-export function FactorImpactChart({ factors }: FactorImpactChartProps) {
+export function FactorImpactChart({ factors, className }: FactorImpactChartProps) {
+  const [expanded, setExpanded] = useState<boolean>(() => prefersReducedMotion())
+
+  useEffect(() => {
+    if (expanded) return
+    const timer = window.setTimeout(() => {
+      setExpanded(true)
+    }, 950)
+    return () => window.clearTimeout(timer)
+  }, [expanded])
+
   if (!factors || factors.length === 0) return null
 
   const maxPercent = Math.max(
@@ -16,7 +29,7 @@ export function FactorImpactChart({ factors }: FactorImpactChartProps) {
   return (
     <section
       id="result-factors-section"
-      className="result-card"
+      className={`result-card ${className ?? ''}`.trim()}
       aria-labelledby="result-factors-heading"
     >
       <div className="factors-header">
@@ -31,8 +44,8 @@ export function FactorImpactChart({ factors }: FactorImpactChartProps) {
         </div>
       </div>
 
-      <ul className="factor-bar-list">
-        {factors.map((factor) => {
+      <ul className={`factor-bar-list ${expanded ? 'is-expanded' : ''}`}>
+        {factors.map((factor, index) => {
           const widthPct = Math.max(
             6,
             Math.round((factor.impact_percent / maxPercent) * 100)
@@ -74,7 +87,12 @@ export function FactorImpactChart({ factors }: FactorImpactChartProps) {
               <div className="factor-track" aria-hidden="true">
                 <div
                   className={`factor-fill ${dirClass}`}
-                  style={{ width: `${widthPct}%` }}
+                  style={
+                    {
+                      '--factor-width': `${widthPct}%`,
+                      transitionDelay: `${index * 90}ms`,
+                    } as CSSProperties
+                  }
                 />
               </div>
 

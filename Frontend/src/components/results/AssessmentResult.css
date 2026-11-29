@@ -54,6 +54,7 @@
   padding: var(--space-5);
   border-radius: var(--radius-lg);
   border: 2px solid var(--color-border-strong);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -118,6 +119,7 @@
   border-radius: var(--radius-lg);
   background-color: var(--color-cream);
   border: 1.5px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -142,6 +144,7 @@
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
   padding: var(--space-4);
   display: flex;
   flex-direction: column;
@@ -161,6 +164,25 @@
   width: 100%;
   height: auto;
   display: block;
+}
+
+.gauge-active-arc {
+  stroke-dashoffset: var(--gauge-circumference);
+  transition: stroke-dashoffset 1000ms var(--ease-editorial);
+}
+
+.gauge-active-arc.is-swept {
+  stroke-dashoffset: var(--gauge-target-offset);
+}
+
+.gauge-needle-group {
+  transform-origin: 160px 152px;
+  transform: rotate(0deg);
+  transition: transform 1000ms var(--ease-editorial);
+}
+
+.gauge-needle-group.is-swept {
+  transform: rotate(var(--needle-angle));
 }
 
 .gauge-svg-label {
@@ -272,6 +294,7 @@
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -349,8 +372,14 @@
 }
 
 .factor-fill {
+  width: 0%;
   height: 100%;
   border-radius: var(--radius-full);
+  transition: width 680ms var(--ease-editorial);
+}
+
+.factor-bar-list.is-expanded .factor-fill {
+  width: var(--factor-width);
 }
 
 .factor-fill.is-increase {
@@ -433,6 +462,7 @@
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -571,6 +601,7 @@
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
 }
 
 .whatif-compare-box {
@@ -597,6 +628,7 @@
   line-height: 1.1;
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
+  transition: color 240ms ease;
 }
 
 .whatif-compare-value.is-improved {
@@ -625,6 +657,19 @@
   font-size: 0.95rem;
   font-weight: 700;
   line-height: 1.5;
+  transition:
+    background-color 280ms ease,
+    border-color 280ms ease,
+    color 280ms ease,
+    box-shadow 280ms ease;
+}
+
+.whatif-delta-content {
+  display: inline-block;
+}
+
+.whatif-delta-content.is-bouncing {
+  animation: deltaBadgeBounce 340ms var(--ease-out-expo) both;
 }
 
 .whatif-delta-banner.is-improved {
@@ -656,6 +701,7 @@
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -707,6 +753,7 @@
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -759,6 +806,7 @@
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
   padding: var(--space-4);
 }
 
@@ -914,6 +962,23 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .gauge-active-arc {
+    stroke-dashoffset: var(--gauge-target-offset) !important;
+    transition: none !important;
+  }
+
+  .gauge-needle-group {
+    transform: rotate(var(--needle-angle)) !important;
+    transition: none !important;
+  }
+
+  .factor-fill {
+    width: var(--factor-width) !important;
+    transition: none !important;
+  }
+}
+
 /* Chế độ In / Xuất báo cáo PDF gọn gàng để mang đi khám bác sĩ */
 @media print {
   body {
@@ -936,6 +1001,20 @@
     padding: 0 !important;
   }
 
+  .reveal-block,
+  .result-summary-card,
+  .result-card,
+  .result-comparison-grid,
+  .result-disclaimer-box,
+  .gauge-card,
+  .factor-bar-item {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
   .result-summary-card,
   .result-card,
   .result-disclaimer-box,
@@ -943,5 +1022,17 @@
   .factor-bar-item {
     break-inside: avoid;
     border-color: #999999 !important;
+  }
+
+  .gauge-active-arc {
+    stroke-dashoffset: var(--gauge-target-offset) !important;
+  }
+
+  .gauge-needle-group {
+    transform: rotate(var(--needle-angle)) !important;
+  }
+
+  .factor-fill {
+    width: var(--factor-width) !important;
   }
 }

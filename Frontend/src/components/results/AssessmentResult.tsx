@@ -12,6 +12,7 @@ import type {
   CkdPredictPayload,
   CkdPredictResponse,
 } from '../../types/ckd.ts'
+import { useCountUp } from '../../utils/useCountUp.ts'
 import { ShieldCheckIcon } from '../Icons.tsx'
 import './AssessmentResult.css'
 import { EgfrCard } from './EgfrCard.tsx'
@@ -69,6 +70,10 @@ export function AssessmentResult({
 
   const isCkdGroup = result.predicted_group === 'ckd'
   const riskPercent = Math.round(result.probability_model_ckd * 100)
+  const animatedRiskPercent = useCountUp(riskPercent, {
+    durationMs: 1000,
+    decimals: 0,
+  })
 
   const basicFields = CKD_FEATURE_ORDER.filter(
     (name) => ASSESSMENT_FIELD_MAP[name].group === 'personal_and_bp'
@@ -155,7 +160,7 @@ export function AssessmentResult({
   return (
     <section className="wizard-panel result-panel" aria-labelledby="result-heading">
       {/* A. Tiêu đề kết quả phân tích */}
-      <header className="result-header">
+      <header className="result-header reveal-block reveal-delay-0">
         <div className="result-eyebrow-row">
           <span className="result-eyebrow">
             <ShieldCheckIcon size={18} />
@@ -175,7 +180,7 @@ export function AssessmentResult({
 
       {/* B. Tóm tắt nhận định tổng quan */}
       <section
-        className={`result-summary-card ${
+        className={`result-summary-card reveal-block reveal-delay-0 ${
           isCkdGroup ? 'result-summary-card--ckd' : 'result-summary-card--non-ckd'
         }`}
         aria-labelledby="result-group-heading"
@@ -207,7 +212,7 @@ export function AssessmentResult({
 
       {/* C. Biểu đồ đồng hồ mức độ nguy cơ ước tính & Chỉ số lọc cầu thận eGFR */}
       <div
-        className={`result-comparison-grid ${
+        className={`result-comparison-grid reveal-block reveal-delay-0 ${
           result.egfr_value != null ? 'has-egfr' : ''
         }`}
       >
@@ -225,7 +230,7 @@ export function AssessmentResult({
             <div className="result-metric-box">
               <span className="result-metric-label">Mức độ nguy cơ ước tính</span>
               <span id="result-score-value" className="result-metric-value">
-                {riskPercent}%
+                {animatedRiskPercent}%
               </span>
             </div>
 
@@ -264,6 +269,7 @@ export function AssessmentResult({
       {/* C2. Các chỉ số ảnh hưởng chính */}
       {result.top_factors && result.top_factors.length > 0 && (
         <FactorImpactChart
+          className="reveal-block reveal-delay-1"
           factors={result.top_factors}
           method={result.explanation_method}
         />
@@ -271,6 +277,7 @@ export function AssessmentResult({
 
       {/* C2b. Trình mô phỏng What-If Interactive (không thay đổi kết quả gốc) */}
       <WhatIfSimulator
+        className="reveal-block reveal-delay-2"
         originalPayload={submittedPayload}
         originalResult={result}
         gender={gender}
@@ -278,7 +285,10 @@ export function AssessmentResult({
 
       {/* C3. Lời khuyên chăm sóc & thăm khám an toàn */}
       {result.recommendations && result.recommendations.length > 0 && (
-        <section className="result-card" aria-labelledby="result-recommendations-heading">
+        <section
+          className="result-card reveal-block reveal-delay-2"
+          aria-labelledby="result-recommendations-heading"
+        >
           <h2 id="result-recommendations-heading" className="result-section-heading">
             Lời khuyên chăm sóc &amp; trao đổi với bác sĩ
           </h2>
@@ -295,7 +305,10 @@ export function AssessmentResult({
       )}
 
       {/* D. 8 chỉ số bạn đã cung cấp */}
-      <section className="result-card" aria-labelledby="result-inputs-heading">
+      <section
+        className="result-card reveal-block reveal-delay-3"
+        aria-labelledby="result-inputs-heading"
+      >
         <h2 id="result-inputs-heading" className="result-section-heading">
           Tám chỉ số bạn đã cung cấp
         </h2>
@@ -312,7 +325,7 @@ export function AssessmentResult({
 
       {/* E. Lưu ý y khoa nhẹ nhàng dành cho người bệnh */}
       <section
-        className="result-disclaimer-box"
+        className="result-disclaimer-box reveal-block reveal-delay-3"
         role="note"
         aria-labelledby="result-disclaimer-heading"
       >
@@ -347,7 +360,7 @@ export function AssessmentResult({
       </section>
 
       {/* E2. Tiện ích In phiếu kết quả & Lưu sổ theo dõi */}
-      <div className="result-utility-bar">
+      <div className="result-utility-bar reveal-block reveal-delay-3">
         <button
           id="result-print-btn"
           type="button"
