@@ -1,0 +1,48 @@
+# Environment & secrets (NEVER commit real .env files)
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+!**/.env.example
+
+# Databases
+*.sqlite3
+*.sqlite
+*.db
+*.db-journal
+
+# Python virtual environments & caches
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Node / Frontend builds
+node_modules/
+dist/
+dist-ssr/
+
+# Logs & Playwright browser artifacts
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.playwright/
+.playwright-cli/
+.agents/
+.taste-skill/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Keep the trained ML model artifact & manifest for immediate local/Docker run
+!CKD_Predict_AI_Backend_Buoc6/app/model/ckd_step4_ckd-8_rf.joblib
+!CKD_Predict_AI_Backend_Buoc6/app/model/manifest.json

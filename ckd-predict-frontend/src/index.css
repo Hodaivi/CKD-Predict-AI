@@ -1,0 +1,240 @@
+/* ==========================================================================
+   CKD Predict AI – Editorial Clinical Calm Design System (Taste Skill 2.5.1)
+   Palette: Warm Cream (#FAF8F4), Soft Sage (#EEF3EE), Deep Clinical Teal (#0F5C56)
+   Typography: Lora (Display/Headings) + Be Vietnam Pro (Body/UI)
+   Compliance: WCAG 2.2 AA, Keyboard Navigation, Reduced Motion
+   ========================================================================== */
+
+:root {
+  /* KidneyCare Medical Palette (Figma Make) */
+  --color-cream: #f8fafc;           /* Soft Slate-50 canvas */
+  --color-sage-soft: #f3f8f6;       /* Soft Medical Sage wash */
+  --color-sage-tint: #edf5ef;       /* Hero & mint banner tint */
+  --color-surface: #ffffff;         /* Pure white elevated cards */
+
+  /* Clinical Teal & Slate Accents */
+  --color-primary: #0f766e;         /* Teal-700 primary */
+  --color-primary-hover: #115e59;   /* Teal-800 hover */
+  --color-sage-accent: #134e4a;     /* Teal-900 accent */
+  --color-teal-soft: #f0fdfa;       /* Teal-50 soft pill background */
+  --color-on-primary: #ffffff;
+
+  /* Ink & Typography */
+  --color-ink: #1e293b;             /* Slate-800 high-contrast heading */
+  --color-ink-secondary: #475569;   /* Slate-600 body */
+  --color-ink-muted: #64748b;       /* Slate-500 captions */
+
+  /* Hairlines & Borders */
+  --color-border: #e2e8f0;          /* Slate-200 */
+  --color-border-strong: #cbd5e1;   /* Slate-300 */
+
+  /* Clinical Notice */
+  --color-notice-bg: #f3f8f6;
+  --color-notice-border: #0f766e;
+  --color-info-bg: #f0f9ff;
+  --color-info-border: #0284c7;
+
+  /* Typography */
+  --font-heading: 'Inter', 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Spacing Scale (8px editorial rhythm) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 88px;
+
+  /* Radii (Soft editorial) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(22, 36, 33, 0.04);
+  --shadow-sm: 0 4px 16px rgba(15, 92, 86, 0.06), 0 1px 3px rgba(22, 36, 33, 0.04);
+  --shadow-md: 0 12px 32px rgba(15, 92, 86, 0.09), 0 2px 8px rgba(22, 36, 33, 0.04);
+
+  /* Layout */
+  --container-max: 1160px;
+  --header-height: 80px;
+
+  /* Motion */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 160ms var(--ease-editorial);
+  --transition-base: 260ms var(--ease-editorial);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-height) + 24px);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.125rem; /* 18px comfortable reading size for patients & seniors */
+  line-height: 1.7;
+  color: var(--color-ink);
+  background-color: var(--color-cream);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  color: var(--color-ink);
+  margin: 0;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+h4 {
+  font-family: var(--font-body);
+  color: var(--color-ink);
+  margin: 0;
+  line-height: 1.35;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(15, 92, 86, 0.14);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(15, 92, 86, 0.14);
+}
+
+/* Keyboard Focus Ring (WCAG 2.2 AA) */
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* Skip Link */
+.skip-link {
+  position: absolute;
+  top: -120px;
+  left: var(--space-4);
+  z-index: 1000;
+  padding: 14px 22px;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  font-size: 1rem;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+  transition: top var(--transition-fast);
+}
+
+.skip-link:focus {
+  top: var(--space-4);
+}
+
+/* Equal Left & Right Content Edges */
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--space-6);
+}
+
+@media (max-width: 768px) {
+  body {
+    font-size: 1.0625rem; /* 17px on tablet/mobile */
+  }
+
+  .container {
+    padding-inline: var(--space-5);
+  }
+}
+
+@media (max-width: 480px) {
+  body {
+    font-size: 1rem; /* 16px on small phones */
+  }
+
+  .container {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* Subtle Hero Entrance (once on load) */
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+[data-enter] {
+  animation: heroFadeUp 560ms var(--ease-editorial) both;
+}
+
+[data-enter='delay'] {
+  animation-delay: 110ms;
+}
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  [data-enter],
+  [data-enter='delay'] {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "version": "CKD-8-RF-step4-2026",
+  "filename": "ckd_step4_ckd-8_rf.joblib",
+  "sha256": "661157574579e48c22f0a8f005b953697e947c8c7e2fd45a64e6a6be0c741fa4",
+  "sklearn_version": "1.6.1",
+  "threshold": 0.35,
+  "features": [
+    "age",
+    "htn",
+    "dm",
+    "bp",
+    "sc",
+    "al",
+    "bgr",
+    "hemo"
+  ],
+  "source": "CKD_Buoc4_KetQua(1).zip",
+  "training_data": "UCI CKD 400 rows / 320 train / 80 test",
+  "warning": "prototype only; never use for clinical decisions"
+}

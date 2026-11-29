@@ -1,0 +1,159 @@
+interface RiskGaugeChartProps {
+  score: number // 0..1
+  threshold: number // 0.35
+}
+
+function polarToCartesian(
+  cx: number,
+  cy: number,
+  r: number,
+  angleDeg: number
+): { x: number; y: number } {
+  const rad = (angleDeg * Math.PI) / 180
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy - r * Math.sin(rad),
+  }
+}
+
+function describeArc(
+  cx: number,
+  cy: number,
+  r: number,
+  startRatio: number,
+  endRatio: number
+): string {
+  const startAngle = 180 - startRatio * 180
+  const endAngle = 180 - endRatio * 180
+  const start = polarToCartesian(cx, cy, r, startAngle)
+  const end = polarToCartesian(cx, cy, r, endAngle)
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`
+}
+
+export function RiskGaugeChart({ score, threshold }: RiskGaugeChartProps) {
+  const clampedScore = Math.max(0, Math.min(1, score))
+  const clampedThreshold = Math.max(0, Math.min(1, threshold))
+
+  const cx = 160
+  const cy = 152
+  const r = 112
+
+  const needleAngle = 180 - clampedScore * 180
+  const needleTip = polarToCartesian(cx, cy, r - 12, needleAngle)
+
+  const thresholdAngle = 180 - clampedThreshold * 180
+  const thInner = polarToCartesian(cx, cy, r - 16, thresholdAngle)
+  const thOuter = polarToCartesian(cx, cy, r + 14, thresholdAngle)
+
+  const riskPercent = Math.round(clampedScore * 100)
+
+  const levelMeta =
+    clampedScore < clampedThreshold
+      ? {
+          label: 'Mức độ nguy cơ thấp (Chỉ số ổn định)',
+          badgeClass: 'gauge-zone-pill--low',
+        }
+      : clampedScore < 0.65
+        ? {
+            label: 'Mức độ cần lưu ý (Nên theo dõi thêm)',
+            badgeClass: 'gauge-zone-pill--mid',
+          }
+        : {
+            label: 'Có dấu hiệu nguy cơ cao (Cần đi khám chuyên khoa)',
+            badgeClass: 'gauge-zone-pill--high',
+          }
+
+  return (
+    <div className="gauge-card">
+      <div className="gauge-svg-wrap">
+        <svg
+          viewBox="0 0 320 182"
+          className="gauge-svg"
+          role="img"
+          aria-label={`Biểu đồ đồng hồ mức độ nguy cơ ước tính ${riskPercent}%`}
+        >
+          {/* 3 vùng màu Editorial Clinical Calm: Thấp, Cần theo dõi, Nguy cơ cao */}
+          <path
+            d={describeArc(cx, cy, r, 0, 0.35)}
+            fill="none"
+            stroke="#1f7a5c"
+            strokeWidth="22"
+            strokeLinecap="butt"
+          />
+          <path
+            d={describeArc(cx, cy, r, 0.35, 0.65)}
+            fill="none"
+            stroke="#c5822a"
+            strokeWidth="22"
+            strokeLinecap="butt"
+          />
+          <path
+            d={describeArc(cx, cy, r, 0.65, 1)}
+            fill="none"
+            stroke="#b84a39"
+            strokeWidth="22"
+            strokeLinecap="butt"
+          />
+
+          {/* Vạch mốc cần lưu ý */}
+          <line
+            x1={thInner.x}
+            y1={thInner.y}
+            x2={thOuter.x}
+            y2={thOuter.y}
+            stroke="#162421"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+
+          {/* Kim chỉ mức độ hiện tại */}
+          <line
+            x1={cx}
+            y1={cy}
+            x2={needleTip.x}
+            y2={needleTip.y}
+            stroke="#162421"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+          <circle cx={cx} cy={cy} r="9" fill="#0f5c56" stroke="#ffffff" strokeWidth="3" />
+
+          {/* Nhãn thang đo thân thiện */}
+          <text x="20" y="172" className="gauge-svg-label">
+            Thấp
+          </text>
+          <text
+            x={thOuter.x - 20}
+            y={Math.max(18, thOuter.y - 8)}
+            className="gauge-svg-threshold"
+          >
+            Mốc lưu ý
+          </text>
+          <text x="272" y="172" className="gauge-svg-label">
+            Cao
+          </text>
+        </svg>
+
+        <div className="gauge-readout">
+          <span className="gauge-score-big">{riskPercent}%</span>
+          <span className="gauge-score-caption">Mức độ nguy cơ ước tính</span>
+          <span className={`gauge-zone-pill ${levelMeta.badgeClass}`}>
+            {levelMeta.label}
+          </span>
+        </div>
+      </div>
+
+      <div className="gauge-legend" aria-hidden="true">
+        <span className="gauge-legend-item">
+          <span className="gauge-dot gauge-dot--low" /> Nguy cơ thấp
+        </span>
+        <span className="gauge-legend-item">
+          <span className="gauge-dot gauge-dot--mid" /> Cần theo dõi
+        </span>
+        <span className="gauge-legend-item">
+          <span className="gauge-dot gauge-dot--high" /> Nguy cơ cao
+        </span>
+      </div>
+    </div>
+  )
+}

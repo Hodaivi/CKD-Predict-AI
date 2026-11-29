@@ -1,0 +1,28 @@
+# Python & Virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+
+# Local SQLite databases & logs
+*.sqlite3
+*.sqlite
+*.db
+*.db-journal
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Keep trained model artifact in Git
+!app/model/ckd_step4_ckd-8_rf.joblib
+!app/model/manifest.json
