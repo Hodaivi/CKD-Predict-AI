@@ -12,8 +12,8 @@ import type {
   CkdPredictPayload,
   CkdPredictResponse,
 } from '../../types/ckd.ts'
-import { useCountUp } from '../../utils/useCountUp.ts'
-import { ShieldCheckIcon } from '../Icons.tsx'
+import { CheckCircleIcon, ShieldCheckIcon } from '../Icons.tsx'
+import { SpatialCard3D } from '../spatial/SpatialCard3D.tsx'
 import './AssessmentResult.css'
 import { EgfrCard } from './EgfrCard.tsx'
 import { FactorImpactChart } from './FactorImpactChart.tsx'
@@ -67,13 +67,22 @@ export function AssessmentResult({
   const [savingHistory, setSavingHistory] = useState(false)
   const [savedRecordId, setSavedRecordId] = useState<number | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [inputsExpanded, setInputsExpanded] = useState(false)
 
   const isCkdGroup = result.predicted_group === 'ckd'
-  const riskPercent = Math.round(result.probability_model_ckd * 100)
-  const animatedRiskPercent = useCountUp(riskPercent, {
-    durationMs: 1000,
-    decimals: 0,
-  })
+  const score = result.probability_model_ckd
+  const riskPercent = Math.round(score * 100)
+  const riskTone: 'low' | 'mid' | 'high' =
+    score < result.decision_threshold ? 'low' : score < 0.65 ? 'mid' : 'high'
+
+  const hasEgfr =
+    result.egfr_value != null &&
+    Boolean(result.egfr_stage) &&
+    Boolean(result.egfr_explanation_vi)
+  const hasFactors = Boolean(result.top_factors && result.top_factors.length > 0)
+  const hasRecommendations = Boolean(
+    result.recommendations && result.recommendations.length > 0
+  )
 
   const basicFields = CKD_FEATURE_ORDER.filter(
     (name) => ASSESSMENT_FIELD_MAP[name].group === 'personal_and_bp'
@@ -129,9 +138,10 @@ export function AssessmentResult({
   const renderSubmittedGroup = (
     title: string,
     fieldNames: CkdFieldName[],
-    includeGenderRow = false
+    includeGenderRow = false,
+    tone: 'teal' | 'sky' = 'teal'
   ) => (
-    <div className="result-feature-group">
+    <div className={`result-feature-group result-feature-group--${tone}`}>
       <h3 className="result-feature-group-title">{title}</h3>
       <dl className="result-feature-list">
         {includeGenderRow && gender && (
@@ -158,12 +168,12 @@ export function AssessmentResult({
   )
 
   return (
-    <section className="wizard-panel result-panel" aria-labelledby="result-heading">
-      {/* A. Tiêu đề kết quả phân tích */}
+    <div className="result-panel" aria-labelledby="result-heading">
+      {/* Tiêu đề trang Kết quả */}
       <header className="result-header reveal-block reveal-delay-0">
         <div className="result-eyebrow-row">
           <span className="result-eyebrow">
-            <ShieldCheckIcon size={18} />
+            <ShieldCheckIcon size={17} />
             <span>Thông tin tham khảo sức khỏe · Không thay thế bác sĩ</span>
           </span>
         </div>
@@ -178,221 +188,128 @@ export function AssessmentResult({
         </h1>
       </header>
 
-      {/* B. Tóm tắt nhận định tổng quan */}
-      <section
-        className={`result-summary-card reveal-block reveal-delay-0 ${
-          isCkdGroup ? 'result-summary-card--ckd' : 'result-summary-card--non-ckd'
-        }`}
-        aria-labelledby="result-group-heading"
-      >
-        <div className="result-group-badge">
-          {isCkdGroup
-            ? 'Có dấu hiệu nguy cơ cao (Cần đi khám chuyên khoa)'
-            : 'Mức độ nguy cơ thấp (Chỉ số ổn định)'}
-        </div>
-
-        <h2 id="result-group-heading" className="result-summary-title">
-          {isCkdGroup
-            ? 'Bạn nên đi khám chuyên khoa để được bác sĩ kiểm tra kỹ hơn'
-            : 'Các chỉ số hiện tại đang ở mức ổn định, cần duy trì theo dõi định kỳ'}
-        </h2>
-
-        <p className="result-summary-message">
-          {isCkdGroup
-            ? 'Một số chỉ số bạn cung cấp đang có dấu hiệu cần được lưu ý. Bạn nên mang phiếu xét nghiệm gốc tới bác sĩ chuyên khoa Nội hoặc Thận – Tiết niệu để được thăm khám trực tiếp.'
-            : 'Các chỉ số sức khỏe bạn vừa nhập hiện chưa ghi nhận dấu hiệu nguy cơ nổi bật. Bạn hãy tiếp tục giữ lối sống lành mạnh và khám sức khỏe định kỳ nhé.'}
-        </p>
-
-        <p className="result-summary-framing">
-          {isCkdGroup
-            ? 'Lưu ý: Đánh giá này chỉ mang tính tham khảo sớm, KHÔNG phải chẩn đoán khẳng định bạn mắc bệnh và KHÔNG dùng để tự mua thuốc điều trị.'
-            : 'Lưu ý: Đánh giá này mang tính tham khảo tại thời điểm kiểm tra; nếu bạn có triệu chứng mệt mỏi, phù chân hoặc khó chịu kéo dài, hãy vẫn đi khám bác sĩ.'}
-        </p>
-      </section>
-
-      {/* C. Biểu đồ đồng hồ mức độ nguy cơ ước tính & Chỉ số lọc cầu thận eGFR */}
+      {/* Hàng 1: Tổng quan Nguy cơ (7 cột) & Chỉ số eGFR (5 cột) */}
       <div
-        className={`result-comparison-grid reveal-block reveal-delay-0 ${
-          result.egfr_value != null ? 'has-egfr' : ''
+        className={`result-row-overview reveal-block reveal-delay-0 ${
+          hasEgfr ? 'has-egfr' : ''
         }`}
       >
-        <section className="result-card" aria-labelledby="result-score-heading">
-          <h2 id="result-score-heading" className="result-section-heading">
-            Mức độ nguy cơ ước tính
-          </h2>
-
-          <RiskGaugeChart
-            score={result.probability_model_ckd}
-            threshold={result.decision_threshold}
-          />
-
-          <div className="result-metrics-grid result-metrics-grid--compact">
-            <div className="result-metric-box">
-              <span className="result-metric-label">Mức độ nguy cơ ước tính</span>
-              <span id="result-score-value" className="result-metric-value">
-                {animatedRiskPercent}%
-              </span>
-            </div>
-
-            <div className="result-metric-box">
-              <span className="result-metric-label">Nhận định tổng quan</span>
-              <span
-                id="result-threshold-value"
-                className="result-metric-value result-metric-value--sm"
-              >
-                {isCkdGroup ? 'Cần khám sớm' : 'Đang ổn định'}
-              </span>
-            </div>
+        <SpatialCard3D
+          as="section"
+          stretch
+          maxTiltDeg={4.5}
+          glowColor={
+            riskTone === 'low' ? 'emerald' : riskTone === 'mid' ? 'amber' : 'rose'
+          }
+          className="result-col-gauge"
+          bodyClassName={`result-surface result-accent-top risk-tone--${riskTone} result-overview-card`}
+          aria-labelledby="result-score-heading"
+        >
+          <div className="result-overview-head spatial-z-1">
+            <h2 id="result-score-heading" className="result-section-heading">
+              Kết quả đánh giá nguy cơ từ hệ thống
+            </h2>
+            <span
+              id="result-threshold-value"
+              className={`result-status-chip risk-badge--${riskTone}`}
+            >
+              {isCkdGroup ? 'Cần khám sớm' : 'Đang ổn định'}
+            </span>
           </div>
 
-          <p className="result-score-note">
-            <strong>Cách hiểu con số này:</strong> Mức ước tính{' '}
-            <span className="result-inline-num">{riskPercent}%</span> giúp bạn hình dung
-            mức độ cần lưu ý dựa trên 8 chỉ số vừa nhập, không phải kết luận chắc chắn về
-            tình trạng bệnh lý. Bác sĩ sẽ kết hợp thêm thăm khám trực tiếp để chẩn đoán
-            chính xác nhất cho bạn.
-          </p>
-        </section>
+          <RiskGaugeChart
+            score={score}
+            threshold={result.decision_threshold}
+            scoreValueId="result-score-value"
+          />
 
-        {result.egfr_value != null &&
+          <div className={`result-overview-summary risk-tint--${riskTone} spatial-z-1`}>
+            <h3 id="result-group-heading" className="result-overview-headline">
+              {isCkdGroup
+                ? 'Bạn nên mang phiếu xét nghiệm đi khám chuyên khoa để kiểm tra kỹ hơn'
+                : 'Các chỉ số hiện tại đang ở mức ổn định, tiếp tục theo dõi định kỳ'}
+            </h3>
+            <p className="result-overview-text">
+              {isCkdGroup
+                ? `Mức ước tính ${riskPercent}% cho thấy có một số chỉ số đáng lưu ý cần bác sĩ Nội hoặc Thận – Tiết niệu xem trực tiếp. Kết quả này chỉ giúp tham khảo sớm, không phải kết luận chẩn đoán.`
+                : `Mức ước tính ${riskPercent}% hiện chưa ghi nhận dấu hiệu nguy cơ nổi bật từ 8 chỉ số vừa nhập. Hãy duy trì lối sống lành mạnh và thăm khám định kỳ cùng bác sĩ.`}
+            </p>
+          </div>
+        </SpatialCard3D>
+
+        {hasEgfr &&
+          result.egfr_value != null &&
           result.egfr_stage &&
           result.egfr_explanation_vi && (
-            <EgfrCard
-              egfrValue={result.egfr_value}
-              egfrStage={result.egfr_stage}
-              egfrExplanationVi={result.egfr_explanation_vi}
-              gender={gender}
-            />
+            <div className="result-col-egfr">
+              <EgfrCard
+                egfrValue={result.egfr_value}
+                egfrStage={result.egfr_stage}
+                egfrExplanationVi={result.egfr_explanation_vi}
+                gender={gender}
+              />
+            </div>
           )}
       </div>
 
-      {/* C2. Các chỉ số ảnh hưởng chính */}
-      {result.top_factors && result.top_factors.length > 0 && (
-        <FactorImpactChart
-          className="reveal-block reveal-delay-1"
-          factors={result.top_factors}
-          method={result.explanation_method}
-        />
-      )}
+      {/* Thanh công cụ hành động đặt ngay dưới Hàng 1 để thao tác nhanh */}
+      <div className="result-action-bar no-print reveal-block reveal-delay-1">
+        <div className="result-action-primary-group">
+          <button
+            id="result-save-history-btn"
+            type="button"
+            className="btn result-btn-save"
+            disabled={savingHistory || savedRecordId !== null}
+            onClick={handleSaveHistory}
+          >
+            {savedRecordId !== null
+              ? 'Đã lưu vào lịch sử theo dõi'
+              : savingHistory
+                ? 'Đang lưu...'
+                : 'Lưu vào lịch sử theo dõi'}
+          </button>
 
-      {/* C2b. Trình mô phỏng What-If Interactive (không thay đổi kết quả gốc) */}
-      <WhatIfSimulator
-        className="reveal-block reveal-delay-2"
-        originalPayload={submittedPayload}
-        originalResult={result}
-        gender={gender}
-      />
+          <button
+            id="result-print-btn"
+            type="button"
+            className="btn result-btn-print"
+            onClick={handlePrint}
+          >
+            In / Xuất phiếu kết quả PDF
+          </button>
 
-      {/* C3. Lời khuyên chăm sóc & thăm khám an toàn */}
-      {result.recommendations && result.recommendations.length > 0 && (
-        <section
-          className="result-card reveal-block reveal-delay-2"
-          aria-labelledby="result-recommendations-heading"
-        >
-          <h2 id="result-recommendations-heading" className="result-section-heading">
-            Lời khuyên chăm sóc &amp; trao đổi với bác sĩ
-          </h2>
-          <ul className="result-recommendations-list">
-            {result.recommendations.map((rec) => {
-              const friendlyRec = rec.replace(
-                /kết quả mô hình nghiên cứu/gi,
-                'kết quả tham khảo này'
-              )
-              return <li key={rec}>{friendlyRec}</li>
-            })}
-          </ul>
-        </section>
-      )}
-
-      {/* D. 8 chỉ số bạn đã cung cấp */}
-      <section
-        className="result-card reveal-block reveal-delay-3"
-        aria-labelledby="result-inputs-heading"
-      >
-        <h2 id="result-inputs-heading" className="result-section-heading">
-          Tám chỉ số bạn đã cung cấp
-        </h2>
-        <p className="result-section-sub">
-          Bảng tổng hợp đúng 8 chỉ số bạn vừa nhập để bạn tiện đối chiếu hoặc in mang theo
-          khi đi khám bệnh.
-        </p>
-
-        <div className="result-features-columns">
-          {renderSubmittedGroup('Thông tin cơ bản', basicFields, true)}
-          {renderSubmittedGroup('Kết quả xét nghiệm', labFields)}
+          <button
+            id="result-restart-btn"
+            type="button"
+            className="btn btn-secondary result-btn-restart"
+            onClick={onRequestRestart}
+          >
+            Kiểm tra lại từ đầu
+          </button>
         </div>
-      </section>
-
-      {/* E. Lưu ý y khoa nhẹ nhàng dành cho người bệnh */}
-      <section
-        className="result-disclaimer-box reveal-block reveal-delay-3"
-        role="note"
-        aria-labelledby="result-disclaimer-heading"
-      >
-        <h2 id="result-disclaimer-heading" className="result-disclaimer-title">
-          Lưu ý quan trọng khi xem kết quả
-        </h2>
-        <p className="result-disclaimer-lead">
-          Trợ lý đánh giá nguy cơ giúp bạn đọc hiểu các chỉ số thận thuận tiện hơn tại
-          nhà, nhưng không thay thế bác sĩ chuyên khoa.
-        </p>
-        <ul className="result-disclaimer-list">
-          <li>
-            <strong>Chỉ mang tính tham khảo:</strong> Kết quả được tổng hợp từ 8 chỉ số
-            bạn nhập để gợi ý mức độ cần theo dõi, chưa thể thay thế kết luận khám bệnh
-            trực tiếp.
-          </li>
-          <li>
-            <strong>Luôn đối chiếu phiếu gốc:</strong> Khi đi khám, bạn nên mang theo
-            phiếu xét nghiệm gốc của bệnh viện để bác sĩ xem đầy đủ đơn vị đo và tiền sử
-            sức khỏe.
-          </li>
-          <li>
-            <strong>Không tự ý dùng thuốc:</strong> Tuyệt đối không tự mua thuốc, thực
-            phẩm chức năng hay tự ý ngưng thuốc đang uống khi chưa hỏi ý kiến bác sĩ.
-          </li>
-          <li>
-            <strong>Quyền riêng tư của bạn:</strong> Thông tin sức khỏe luôn được giữ
-            riêng tư. Kết quả chỉ được lưu vào sổ theo dõi trên thiết bị này khi bạn chủ
-            động bấm nút lưu bên dưới.
-          </li>
-        </ul>
-      </section>
-
-      {/* E2. Tiện ích In phiếu kết quả & Lưu sổ theo dõi */}
-      <div className="result-utility-bar reveal-block reveal-delay-3">
-        <button
-          id="result-print-btn"
-          type="button"
-          className="btn btn-secondary"
-          onClick={handlePrint}
-        >
-          In phiếu kết quả mang đi khám
-        </button>
 
         <button
-          id="result-save-history-btn"
+          id="result-home-btn"
           type="button"
-          className="btn btn-secondary"
-          disabled={savingHistory || savedRecordId !== null}
-          onClick={handleSaveHistory}
+          className="result-btn-home"
+          onClick={onRequestExitHome}
         >
-          {savedRecordId !== null
-            ? 'Đã lưu vào sổ theo dõi'
-            : savingHistory
-              ? 'Đang lưu...'
-              : 'Lưu kết quả này để theo dõi sức khỏe về sau'}
+          Quay về trang chủ
         </button>
       </div>
 
       {saveError && (
-        <div className="wizard-error" role="alert">
+        <div className="wizard-error no-print" role="alert">
           {saveError}
         </div>
       )}
 
       {savedRecordId !== null && (
-        <div id="history-saved-notice" className="wizard-ready-notice" role="status">
+        <div
+          id="history-saved-notice"
+          className="wizard-ready-notice no-print"
+          role="status"
+        >
           <span>
             {user
               ? `Đã lưu kết quả này (lần #${savedRecordId}) vào tài khoản ${user.full_name}.`
@@ -425,27 +342,144 @@ export function AssessmentResult({
         </div>
       )}
 
-      {/* F. Hành động tiếp theo */}
-      <div className="wizard-actions result-actions">
-        <button
-          id="result-home-btn"
-          type="button"
-          className="btn btn-secondary"
-          onClick={onRequestExitHome}
+      {/* Hàng 2: Yếu tố ảnh hưởng (Trái) & Khuyến nghị chăm sóc (Phải) */}
+      {(hasFactors || hasRecommendations) && (
+        <div
+          className={`result-row-details ${
+            hasFactors && hasRecommendations ? 'has-both' : ''
+          }`}
         >
-          Quay về trang chủ
-        </button>
-        <div className="wizard-actions-right">
-          <button
-            id="result-restart-btn"
-            type="button"
-            className="btn btn-primary"
-            onClick={onRequestRestart}
-          >
-            Kiểm tra lại
-          </button>
+          {hasFactors && result.top_factors && (
+            <FactorImpactChart
+              className="reveal-block reveal-delay-1"
+              factors={result.top_factors}
+              method={result.explanation_method}
+            />
+          )}
+
+          {hasRecommendations && result.recommendations && (
+            <section
+              className="result-surface result-recommendations-card reveal-block reveal-delay-2"
+              aria-labelledby="result-recommendations-heading"
+            >
+              <div>
+                <h2 id="result-recommendations-heading" className="result-section-heading">
+                  Khuyến nghị chăm sóc sức khỏe &amp; Bước tiếp theo
+                </h2>
+                <p className="result-section-sub">
+                  Những gợi ý thiết thực giúp bạn trao đổi hiệu quả hơn khi đi khám bác sĩ.
+                </p>
+              </div>
+
+              <ul className="result-recommendations-list">
+                {result.recommendations.map((rec) => {
+                  const friendlyRec = rec.replace(
+                    /kết quả mô hình nghiên cứu/gi,
+                    'kết quả tham khảo này'
+                  )
+                  return (
+                    <li key={rec} className="result-rec-item">
+                      <span className="result-rec-icon" aria-hidden="true">
+                        <CheckCircleIcon size={16} />
+                      </span>
+                      <span className="result-rec-text">{friendlyRec}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
         </div>
-      </div>
-    </section>
+      )}
+
+      {/* Hàng 3a: Bộ mô phỏng What-If (viền nét đứt / nền phụ dịu) */}
+      <WhatIfSimulator
+        className="reveal-block reveal-delay-2"
+        originalPayload={submittedPayload}
+        originalResult={result}
+        gender={gender}
+      />
+
+      {/* Hàng 3b: Tám chỉ số đã cung cấp (Thu gọn mặc định, tự động mở khi in PDF) */}
+      <section
+        className="result-surface result-inputs-card reveal-block reveal-delay-3"
+        aria-labelledby="result-inputs-heading"
+      >
+        <button
+          type="button"
+          className="result-accordion-trigger"
+          aria-expanded={inputsExpanded}
+          aria-controls="result-inputs-panel"
+          onClick={() => setInputsExpanded((prev) => !prev)}
+        >
+          <div className="result-inputs-header">
+            <h2 id="result-inputs-heading" className="result-section-heading">
+              Xem lại chi tiết 8 chỉ số đã nhập
+            </h2>
+            <p className="result-section-sub">
+              Đối chiếu các giá trị bạn vừa cung cấp hoặc in mang theo khi đi khám bác sĩ.
+            </p>
+          </div>
+          <span className="result-accordion-meta">
+            <span className="result-accordion-count">8 chỉ số</span>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className={`result-accordion-chevron ${inputsExpanded ? 'is-open' : ''}`}
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </button>
+
+        <div
+          id="result-inputs-panel"
+          className={`result-accordion-panel ${inputsExpanded ? 'is-open' : ''}`}
+        >
+          <div className="result-accordion-inner">
+            <div className="result-features-columns">
+              {renderSubmittedGroup('Thông tin cơ bản', basicFields, true, 'teal')}
+              {renderSubmittedGroup('Kết quả xét nghiệm', labFields, false, 'sky')}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Hàng 3c: Khung miễn trừ trách nhiệm y tế nền trung tính ở dưới cùng */}
+      <section
+        className="result-disclaimer-box reveal-block reveal-delay-3"
+        role="note"
+        aria-labelledby="result-disclaimer-heading"
+      >
+        <h2 id="result-disclaimer-heading" className="result-disclaimer-title">
+          Miễn trừ trách nhiệm &amp; Lưu ý y khoa
+        </h2>
+        <p className="result-disclaimer-lead">
+          KidneyCare là công cụ hỗ trợ đọc hiểu chỉ số tại nhà, không thay thế việc thăm
+          khám và chẩn đoán trực tiếp của bác sĩ chuyên khoa.
+        </p>
+        <ul className="result-disclaimer-list">
+          <li>
+            <strong>Chỉ mang tính tham khảo:</strong> Kết quả được tổng hợp từ 8 chỉ số
+            bạn nhập để gợi ý mức độ theo dõi, không phải kết luận bệnh lý.
+          </li>
+          <li>
+            <strong>Luôn mang theo phiếu gốc:</strong> Khi đi khám, bạn nên mang phiếu xét
+            nghiệm gốc của bệnh viện để bác sĩ đối chiếu đầy đủ đơn vị đo và bệnh sử.
+          </li>
+          <li>
+            <strong>Không tự ý điều trị:</strong> Tuyệt đối không tự mua thuốc, thực phẩm
+            chức năng hoặc tự ý ngưng thuốc đang dùng khi chưa có chỉ định của bác sĩ.
+          </li>
+        </ul>
+      </section>
+    </div>
   )
 }

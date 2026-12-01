@@ -1,5 +1,6 @@
 import { FigmaIcon } from './FigmaIcons.tsx'
 import { IndicatorsDirectory } from './IndicatorsDirectory.tsx'
+import { SpatialCard3D } from './spatial/SpatialCard3D.tsx'
 
 interface KidneyCareGuideProps {
   onStartAssessment: (mode: 'quick' | 'deep') => void
@@ -38,15 +39,24 @@ export function KidneyCareGuide({ onStartAssessment }: KidneyCareGuideProps) {
 
       <div className="figma-guide-list">
         {GUIDE_CARDS.map((card, index) => (
-          <article key={card.title} className="figma-panel figma-guide-card">
-            <span className="figma-guide-num" aria-hidden="true">
-              {index + 1}
-            </span>
-            <div>
-              <h2 className="figma-guide-card-title">{card.title}</h2>
-              <p className="figma-guide-card-text">{card.text}</p>
+          <SpatialCard3D
+            key={card.title}
+            as="article"
+            stretch
+            maxTiltDeg={5}
+            glowColor="emerald"
+            bodyClassName="figma-guide-card"
+          >
+            <div className="figma-guide-card-inner">
+              <span className="figma-guide-num spatial-z-2" aria-hidden="true">
+                {index + 1}
+              </span>
+              <div>
+                <h2 className="figma-guide-card-title spatial-z-1">{card.title}</h2>
+                <p className="figma-guide-card-text">{card.text}</p>
+              </div>
             </div>
-          </article>
+          </SpatialCard3D>
         ))}
       </div>
 

@@ -71,13 +71,22 @@ const LAB_INDICATORS: IndicatorEntry[] = [
 interface DirectoryGroupProps {
   groupLabel: string
   groupSubtitle: string
+  tone: 'teal' | 'sky'
   items: IndicatorEntry[]
 }
 
-function DirectoryGroup({ groupLabel, groupSubtitle, items }: DirectoryGroupProps) {
+function DirectoryGroup({
+  groupLabel,
+  groupSubtitle,
+  tone,
+  items,
+}: DirectoryGroupProps) {
   return (
-    <div className="directory-group">
+    <div className={`directory-group directory-group--${tone}`}>
       <div className="directory-group-header">
+        <span className={`directory-group-badge directory-group-badge--${tone}`}>
+          {tone === 'teal' ? 'Thông tin cơ bản' : 'Phiếu xét nghiệm'}
+        </span>
         <h3 className="directory-group-title">{groupLabel}</h3>
         <p className="directory-group-sub">{groupSubtitle}</p>
       </div>
@@ -121,11 +130,13 @@ export function IndicatorsDirectory() {
           <DirectoryGroup
             groupLabel="Nhóm 1 · Thông tin cá nhân & Huyết áp"
             groupSubtitle="Thông tin cơ bản và bệnh sử"
+            tone="teal"
             items={GENERAL_INDICATORS}
           />
           <DirectoryGroup
             groupLabel="Nhóm 2 · Phiếu xét nghiệm máu & nước tiểu"
             groupSubtitle="Các chỉ số từ phiếu xét nghiệm"
+            tone="sky"
             items={LAB_INDICATORS}
           />
         </div>

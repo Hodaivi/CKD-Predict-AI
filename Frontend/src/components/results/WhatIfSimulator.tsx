@@ -146,18 +146,20 @@ export function WhatIfSimulator({
   return (
     <section
       id="whatif-simulator-card"
-      className={`result-card whatif-card no-print ${className ?? ''}`.trim()}
+      className={`whatif-card no-print ${className ?? ''}`.trim()}
       aria-labelledby="whatif-heading"
     >
       <div className="whatif-header">
         <div>
+          <span className="whatif-mode-pill">
+            Mô phỏng giả lập · Không ảnh hưởng kết quả gốc
+          </span>
           <h2 id="whatif-heading" className="result-section-heading">
             Thử nghiệm: Nguy cơ sẽ thay đổi thế nào nếu các chỉ số tốt hơn?
           </h2>
           <p className="result-section-sub">
-            Hãy thử kéo các thanh trượt dưới đây (ví dụ: hạ huyết áp, kiểm soát đường huyết
-            hoặc cải thiện Creatinine) để xem mức nguy cơ ước tính thay đổi ra sao. Thử nghiệm
-            này không làm thay đổi kết quả gốc của bạn.
+            Kéo các thanh trượt dưới đây (hạ huyết áp, kiểm soát đường huyết hoặc cải thiện
+            Creatinine) để xem mức nguy cơ ước tính thay đổi ra sao theo thời gian thực.
           </p>
         </div>
         <button

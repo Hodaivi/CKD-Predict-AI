@@ -376,8 +376,14 @@ export function AssessmentWizard({
       />
 
       <main id="wizard-main" className="wizard-main">
-        <div className="wizard-container">
-          {embedded && currentStep !== WIZARD_STEP_RESULT && (
+        <div
+          className={`wizard-container ${
+            currentStep === WIZARD_STEP_RESULT ? 'wizard-container--result' : ''
+          }`.trim()}
+        >
+          {embedded &&
+            currentStep !== WIZARD_STEP_RESULT &&
+            (assessmentMode === 'quick' || currentStep !== WIZARD_STEP_INTRO) && (
             <div
               className="wizard-embedded-modebar no-print"
               role="tablist"

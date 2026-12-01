@@ -1,0 +1,2 @@
+﻿model,threshold,accuracy,precision_ckd,recall_ckd,specificity_non_ckd,f1_ckd,roc_auc,brier_score,log_loss,tn,fp,fn,tp
+LogisticRegression,0.5,0.975,1.0,0.96,1.0,0.9795918367346939,0.9993333333333333,0.010725270309031105,0.03393891104409319,30,0,2,48

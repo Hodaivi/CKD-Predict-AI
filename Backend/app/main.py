@@ -108,7 +108,7 @@ async def lifespan(app: FastAPI):
     log_database_status()
     log_smtp_config_status()
 
-    logger.info("Da nap mo hinh CKD va SQLite history thanh cong.")
+    logger.info("Da nap mo hinh CKD va khoi tao co so du lieu thanh cong.")
 
     yield
 

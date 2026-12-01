@@ -6,8 +6,10 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background-color: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overscroll-behavior: contain;
   animation: modalBackdropFade 220ms var(--ease-out-expo) both;
 }
 
@@ -16,12 +18,13 @@
   max-width: 480px;
   max-height: 92svh;
   overflow-y: auto;
-  border-radius: 22px;
-  border: 1px solid #d8e9e2;
-  background-color: #ffffff;
+  overscroll-behavior: contain;
+  border-radius: 26px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
   padding: 28px;
   box-shadow: var(--shadow-lg);
-  animation: modalDialogPop 260ms var(--ease-out-expo) both;
+  animation: modalDialogPop 280ms var(--ease-out-expo) both;
 }
 
 .auth-modal-header {
@@ -249,12 +252,12 @@
 .auth-submit-btn {
   width: 100%;
   min-height: 50px;
-  background-color: #0d9488;
+  background: var(--btn-primary-bg);
   font-size: 1rem;
 }
 
-.auth-submit-btn:hover {
-  background-color: #0f766e;
+.auth-submit-btn:hover:not(:disabled) {
+  background: var(--btn-primary-bg-hover);
 }
 
 .auth-guest-divider {

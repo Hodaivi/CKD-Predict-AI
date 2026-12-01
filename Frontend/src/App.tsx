@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { AssessmentWizard } from './components/AssessmentWizard.tsx'
 import { AuthModal } from './components/auth/AuthModal.tsx'
 import { FigmaIcon, type FigmaIconName } from './components/FigmaIcons.tsx'
-import { KidneyArt } from './components/KidneyArt.tsx'
-import { KidneyCareGuide } from './components/KidneyCareGuide.tsx'
 import { HistoryPanel } from './components/history/HistoryPanel.tsx'
+import { KidneyCareGuide } from './components/KidneyCareGuide.tsx'
+import { BioOrgan3DVisualizer } from './components/spatial/BioOrgan3DVisualizer.tsx'
+import { SpatialCard3D } from './components/spatial/SpatialCard3D.tsx'
 import { useAuth } from './context/authContextValue.ts'
 import { getUserInitials } from './utils/authHelpers.ts'
 import './App.css'
@@ -14,6 +15,7 @@ type AssessmentLaunchMode = 'quick' | 'deep'
 
 interface NavItem {
   label: string
+  shortLabel: string
   icon: FigmaIconName
   view: AppView
 }
@@ -21,10 +23,10 @@ interface NavItem {
 const CURRENT_YEAR = new Date().getFullYear()
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Tổng quan', icon: 'grid', view: 'home' },
-  { label: 'Kiểm tra sức khỏe', icon: 'check', view: 'assessment' },
-  { label: 'Lịch sử theo dõi', icon: 'chart', view: 'history' },
-  { label: 'Cẩm nang chăm sóc thận', icon: 'book', view: 'guide' },
+  { label: 'Tổng quan', shortLabel: 'Tổng quan', icon: 'grid', view: 'home' },
+  { label: 'Kiểm tra sức khỏe', shortLabel: 'Kiểm tra', icon: 'check', view: 'assessment' },
+  { label: 'Lịch sử theo dõi', shortLabel: 'Lịch sử', icon: 'chart', view: 'history' },
+  { label: 'Cẩm nang chăm sóc thận', shortLabel: 'Cẩm nang', icon: 'book', view: 'guide' },
 ] as const
 
 const AUTH_GATE_MESSAGE =
@@ -106,11 +108,17 @@ function App() {
 
   return (
     <div className="figma-shell">
+      <div className="spatial-ambient-aura no-print" aria-hidden="true">
+        <div className="spatial-aura-orb spatial-aura-orb--emerald" />
+        <div className="spatial-aura-orb spatial-aura-orb--sky" />
+        <div className="spatial-aura-orb spatial-aura-orb--amber" />
+      </div>
+
       <a href="#figma-main-content" className="skip-link">
         Chuyển đến nội dung chính
       </a>
 
-      {/* Thanh điều hướng bên trái (Desktop >= 1024px) */}
+      {/* Floating Glass Sidebar (Desktop >= 1024px) */}
       <aside className="figma-sidebar no-print" aria-label="Menu chính">
         <a
           href="#top"
@@ -122,7 +130,7 @@ function App() {
           aria-label="KidneyCare - Trang chủ"
         >
           <span className="figma-brand-mark" aria-hidden="true">
-            <FigmaIcon name="heart" size={24} />
+            <FigmaIcon name="heart" size={22} />
           </span>
           <span className="figma-brand-wordmark" translate="no">
             KidneyCare<span className="figma-brand-dot">.</span>
@@ -203,7 +211,7 @@ function App() {
         <header className="figma-topbar no-print">
           <div className="figma-topbar-title">
             <span className="figma-topbar-mobile-brand" translate="no">
-              KidneyCare. /{' '}
+              KidneyCare<span className="figma-brand-dot">.</span> /{' '}
             </span>
             <span>{activeNav?.label ?? 'Thông tin sức khỏe của bạn'}</span>
           </div>
@@ -240,6 +248,8 @@ function App() {
                       <img
                         src={user.avatar_url}
                         alt=""
+                        width={36}
+                        height={36}
                         className="figma-avatar-img"
                       />
                     ) : (
@@ -272,6 +282,7 @@ function App() {
                         Lịch sử theo dõi của tôi
                       </button>
                       <button
+                        id="topbar-logout-btn"
                         type="button"
                         role="menuitem"
                         className="figma-user-dropdown-item figma-user-dropdown-item--danger"
@@ -282,232 +293,210 @@ function App() {
                     </div>
                   )}
                 </div>
-
-                <button
-                  id="topbar-logout-btn"
-                  type="button"
-                  className="btn btn-secondary figma-logout-btn"
-                  onClick={handleLogout}
-                >
-                  Đăng xuất
-                </button>
               </div>
             )}
           </div>
         </header>
 
-        {/* Thanh tab ngang trên thiết bị nhỏ (< 1024px) */}
-        <nav
-          className="figma-mobile-nav no-print"
-          aria-label="Điều hướng trên di động"
-        >
-          {NAV_ITEMS.map((item) => {
-            const isActive = view === item.view
-            return (
-              <button
-                key={item.view}
-                type="button"
-                data-mobile-nav-view={item.view}
-                aria-current={isActive ? 'page' : undefined}
-                className={`figma-mobile-nav-btn ${isActive ? 'is-active' : ''}`}
-                onClick={() => {
-                  if (item.view === 'assessment') {
-                    if (view !== 'assessment') {
-                      startAssessment('deep', false)
-                    }
-                  } else if (item.view === 'history') {
-                    handleOpenHistory()
-                  } else {
-                    navigate(item.view)
-                  }
-                }}
-              >
-                {item.label}
-              </button>
-            )
-          })}
-        </nav>
-
         <main id="figma-main-content" className="figma-content">
           <div key={view} className="view-transition-enter">
             {view === 'home' && (
               <div className="figma-home-stack">
-              <div className="figma-top-kicker">
-                <span className="figma-kicker-dot" aria-hidden="true" />
-                <span>Ngày mai khỏe mạnh hơn bắt đầu từ hôm nay</span>
-              </div>
+                <div className="figma-top-kicker">
+                  <span className="figma-kicker-dot" aria-hidden="true" />
+                  <span>Ngày mai khỏe mạnh hơn bắt đầu từ hôm nay</span>
+                </div>
 
-              {/* Hero Banner Figma Make */}
-              <section className="figma-hero" aria-labelledby="hero-heading">
-                <div className="figma-hero-body">
-                  <div className="figma-hero-eyebrow">
-                    HIỂU RÕ HƠN. AN TÂM HƠN.
+                {/* Asymmetric Editorial Hero + BioOrgan3DVisualizer */}
+                <section className="figma-hero" aria-labelledby="hero-heading" data-enter="">
+                  <div className="figma-hero-body">
+                    <div className="figma-hero-eyebrow">
+                      HIỂU RÕ HƠN. AN TÂM HƠN.
+                    </div>
+                    <h1 id="hero-heading" className="figma-hero-title">
+                      Kiểm tra sức khỏe thận
+                      <br className="figma-hero-br" /> của bạn trong 2 phút.
+                    </h1>
+                    <p className="figma-hero-desc">
+                      Lắng nghe các tín hiệu sức khỏe qua hướng dẫn từng bước nhẹ nhàng.
+                      Không thuật ngữ phức tạp, mang lại cái nhìn rõ ràng cho bạn và gia
+                      đình.
+                    </p>
+                    <div className="figma-hero-actions">
+                      <button
+                        type="button"
+                        data-cta-source="hero"
+                        className="btn btn-primary figma-hero-cta"
+                        onClick={() => startAssessment('quick', false)}
+                      >
+                        <span>Bắt đầu kiểm tra ngay</span>
+                        <FigmaIcon name="arrow" size={20} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary figma-hero-secondary"
+                        onClick={() => navigate('guide')}
+                      >
+                        Tìm hiểu 8 chỉ số
+                      </button>
+                    </div>
                   </div>
-                  <h1 id="hero-heading" className="figma-hero-title">
-                    Kiểm tra sức khỏe thận
-                    <br className="figma-hero-br" /> của bạn trong 2 phút.
-                  </h1>
-                  <p className="figma-hero-desc">
-                    Lắng nghe các tín hiệu sức khỏe qua hướng dẫn từng bước nhẹ nhàng.
-                    Không thuật ngữ phức tạp, chỉ mang lại cái nhìn rõ ràng hơn cho bạn
-                    và gia đình.
-                  </p>
-                  <button
-                    type="button"
-                    data-cta-source="hero"
-                    className="btn btn-primary figma-hero-cta"
-                    onClick={() => startAssessment('quick', false)}
-                  >
-                    <span>Bắt đầu kiểm tra ngay</span>
-                    <FigmaIcon name="arrow" size={20} />
-                  </button>
-                </div>
 
-                <div className="figma-hero-art">
-                  <KidneyArt />
-                </div>
-              </section>
+                  <div className="figma-hero-visual" data-enter="delay">
+                    <BioOrgan3DVisualizer variant="hero" />
+                  </div>
+                </section>
 
-              {/* 2 Thẻ chọn hình thức kiểm tra */}
-              <section className="figma-modes-section" aria-labelledby="modes-heading">
-                <div className="figma-modes-header">
+                {/* 2 Thẻ chọn hình thức kiểm tra SpatialCard3D */}
+                <section className="figma-modes-section" aria-labelledby="modes-heading">
+                  <div className="figma-modes-header">
+                    <div>
+                      <h2 id="modes-heading" className="figma-section-title">
+                        Chọn cách kiểm tra phù hợp với bạn
+                      </h2>
+                      <p className="figma-section-sub">
+                        Hãy chọn hình thức bạn muốn bắt đầu. Hệ thống sẽ hướng dẫn từng bước
+                        cụ thể.
+                      </p>
+                    </div>
+                    <span className="figma-pill-tag">Miễn phí · Lưu lịch sử riêng tư</span>
+                  </div>
+
+                  <div className="figma-mode-grid">
+                    <SpatialCard3D
+                      as="button"
+                      type="button"
+                      glowColor="emerald"
+                      stretch
+                      maxTiltDeg={6}
+                      data-home-mode="quick"
+                      bodyClassName="figma-mode-card"
+                      onClick={() => startAssessment('quick', false)}
+                    >
+                      <span className="figma-mode-icon figma-mode-icon--teal spatial-z-2">
+                        <FigmaIcon name="check" size={28} />
+                      </span>
+                      <span className="figma-mode-kicker figma-mode-kicker--teal spatial-z-1">
+                        Sàng lọc nhanh 1 phút
+                      </span>
+                      <h3 className="figma-mode-title spatial-z-2">
+                        Kiểm tra nhanh qua triệu chứng
+                      </h3>
+                      <p className="figma-mode-desc spatial-z-1">
+                        Vài câu hỏi đơn giản về tuổi, huyết áp và các dấu hiệu thường gặp.
+                        Chưa cần phiếu xét nghiệm.
+                      </p>
+                      <div className="figma-mode-footer spatial-z-1">
+                        <span className="figma-mode-time">
+                          <FigmaIcon name="clock" size={16} />
+                          <span>Khoảng 1–2 phút</span>
+                        </span>
+                        <span className="figma-mode-arrow figma-mode-arrow--teal">
+                          <FigmaIcon name="arrow" size={20} />
+                        </span>
+                      </div>
+                    </SpatialCard3D>
+
+                    <SpatialCard3D
+                      as="button"
+                      type="button"
+                      glowColor="sky"
+                      stretch
+                      maxTiltDeg={6}
+                      data-home-mode="deep"
+                      bodyClassName="figma-mode-card"
+                      onClick={() => startAssessment('deep', false)}
+                    >
+                      <span className="figma-mode-icon figma-mode-icon--sky spatial-z-2">
+                        <FigmaIcon name="lab" size={28} />
+                      </span>
+                      <span className="figma-mode-kicker figma-mode-kicker--sky spatial-z-1">
+                        Đánh giá chuyên sâu
+                      </span>
+                      <h3 className="figma-mode-title spatial-z-2">
+                        Phân tích chi tiết qua 8 chỉ số
+                      </h3>
+                      <p className="figma-mode-desc spatial-z-1">
+                        Đã có phiếu xét nghiệm máu và nước tiểu gần đây? Hãy nhập 8 chỉ số
+                        để nhận phân tích trực quan và lời khuyên.
+                      </p>
+                      <div className="figma-mode-footer spatial-z-1">
+                        <span className="figma-mode-time">
+                          <FigmaIcon name="clock" size={16} />
+                          <span>Khoảng 3–5 phút</span>
+                        </span>
+                        <span className="figma-mode-arrow figma-mode-arrow--sky">
+                          <FigmaIcon name="arrow" size={20} />
+                        </span>
+                      </div>
+                    </SpatialCard3D>
+                  </div>
+                </section>
+
+                {/* Khung nhắc nhẹ y khoa */}
+                <div className="figma-awareness-box" role="note">
+                  <span className="figma-awareness-icon" aria-hidden="true">
+                    <FigmaIcon name="heart" size={20} />
+                  </span>
                   <div>
-                    <h2 id="modes-heading" className="figma-section-title">
-                      Chọn cách kiểm tra phù hợp với bạn
-                    </h2>
-                    <p className="figma-section-sub">
-                      Hãy chọn hình thức bạn muốn bắt đầu. Hệ thống sẽ hướng dẫn từng bước
-                      cụ thể.
+                    <h3 className="figma-awareness-title">
+                      Hiểu sớm một chút giúp bạn chủ động hơn rất nhiều.
+                    </h3>
+                    <p className="figma-awareness-desc">
+                      Những thay đổi ở thận thường diễn ra âm thầm. Kiểm tra sức khỏe định
+                      kỳ giúp bạn yên tâm và trao đổi kịp thời với bác sĩ.
                     </p>
                   </div>
-                  <span className="figma-pill-tag">Miễn phí · Lưu lịch sử riêng tư</span>
                 </div>
 
-                <div className="figma-mode-grid">
+                {/* Hàng chân trang tin cậy */}
+                <div className="figma-trust-row">
+                  <span className="figma-trust-item">
+                    <FigmaIcon name="shield" size={16} />
+                    <span>Riêng tư &amp; an toàn trên thiết bị</span>
+                  </span>
+                  <span className="figma-trust-sep" aria-hidden="true" />
                   <button
                     type="button"
-                    data-home-mode="quick"
-                    className="figma-panel figma-mode-card"
-                    onClick={() => startAssessment('quick', false)}
+                    className="figma-trust-link"
+                    onClick={() => navigate('guide')}
                   >
-                    <span className="figma-mode-icon figma-mode-icon--teal">
-                      <FigmaIcon name="check" size={28} />
-                    </span>
-                    <span className="figma-mode-kicker figma-mode-kicker--teal">
-                      Bắt đầu nhanh gọn
-                    </span>
-                    <h3 className="figma-mode-title">Kiểm tra nhanh qua triệu chứng</h3>
-                    <p className="figma-mode-desc">
-                      Vài câu hỏi đơn giản về tuổi, huyết áp và các dấu hiệu thường gặp.
-                      Chưa cần phiếu xét nghiệm.
-                    </p>
-                    <div className="figma-mode-footer">
-                      <span className="figma-mode-time">
-                        <FigmaIcon name="clock" size={16} />
-                        <span>Khoảng 2 phút</span>
-                      </span>
-                      <span className="figma-mode-arrow figma-mode-arrow--teal">
-                        <FigmaIcon name="arrow" size={20} />
-                      </span>
-                    </div>
+                    <FigmaIcon name="book" size={16} />
+                    <span>Cẩm nang chăm sóc thận</span>
                   </button>
-
-                  <button
-                    type="button"
-                    data-home-mode="deep"
-                    className="figma-panel figma-mode-card"
-                    onClick={() => startAssessment('deep', false)}
-                  >
-                    <span className="figma-mode-icon figma-mode-icon--sky">
-                      <FigmaIcon name="lab" size={28} />
-                    </span>
-                    <span className="figma-mode-kicker figma-mode-kicker--sky">
-                      Góc nhìn đầy đủ hơn
-                    </span>
-                    <h3 className="figma-mode-title">
-                      Phân tích chi tiết qua 8 chỉ số
-                    </h3>
-                    <p className="figma-mode-desc">
-                      Đã có phiếu xét nghiệm máu và nước tiểu gần đây? Hãy nhập 8 chỉ số
-                      để nhận phân tích trực quan và lời khuyên.
-                    </p>
-                    <div className="figma-mode-footer">
-                      <span className="figma-mode-time">
-                        <FigmaIcon name="clock" size={16} />
-                        <span>Khoảng 3–5 phút</span>
-                      </span>
-                      <span className="figma-mode-arrow figma-mode-arrow--sky">
-                        <FigmaIcon name="arrow" size={20} />
-                      </span>
-                    </div>
-                  </button>
-                </div>
-              </section>
-
-              {/* Khung nhắc nhẹ y khoa */}
-              <div className="figma-awareness-box" role="note">
-                <span className="figma-awareness-icon" aria-hidden="true">
-                  <FigmaIcon name="heart" size={20} />
-                </span>
-                <div>
-                  <h3 className="figma-awareness-title">
-                    Hiểu sớm một chút giúp bạn chủ động hơn rất nhiều.
-                  </h3>
-                  <p className="figma-awareness-desc">
-                    Những thay đổi ở thận thường diễn ra âm thầm. Kiểm tra sức khỏe định kỳ
-                    giúp bạn yên tâm và trao đổi kịp thời với bác sĩ.
-                  </p>
+                  <span className="figma-trust-sep" aria-hidden="true" />
+                  <span className="figma-trust-item">
+                    <FigmaIcon name="heart" size={16} />
+                    <span>Thiết kế tận tâm vì người bệnh</span>
+                  </span>
                 </div>
               </div>
+            )}
 
-              {/* Hàng chân trang tin cậy */}
-              <div className="figma-trust-row">
-                <span className="figma-trust-item">
-                  <FigmaIcon name="shield" size={16} />
-                  <span>Riêng tư &amp; an toàn trên thiết bị</span>
-                </span>
-                <span className="figma-trust-sep" aria-hidden="true" />
-                <button
-                  type="button"
-                  className="figma-trust-link"
-                  onClick={() => navigate('guide')}
-                >
-                  <FigmaIcon name="book" size={16} />
-                  <span>Cẩm nang chăm sóc thận</span>
-                </button>
-                <span className="figma-trust-sep" aria-hidden="true" />
-                <span className="figma-trust-item">
-                  <FigmaIcon name="heart" size={16} />
-                  <span>Thiết kế tận tâm vì người bệnh</span>
-                </span>
-              </div>
-            </div>
-          )}
+            {view === 'assessment' && (
+              <AssessmentWizard
+                key={wizardSessionKey}
+                embedded
+                initialMode={initialMode}
+                startAtQuestions={startAtQuestions}
+                onExit={() => navigate('home')}
+                onOpenHistory={() => navigate('history')}
+              />
+            )}
 
-          {view === 'assessment' && (
-            <AssessmentWizard
-              key={wizardSessionKey}
-              embedded
-              initialMode={initialMode}
-              startAtQuestions={startAtQuestions}
-              onExit={() => navigate('home')}
-              onOpenHistory={() => navigate('history')}
-            />
-          )}
+            {view === 'history' && (
+              <HistoryPanel
+                embedded
+                onClose={() => navigate('home')}
+                onStartNewAssessment={() => startAssessment('deep', false)}
+              />
+            )}
 
-          {view === 'history' && (
-            <HistoryPanel
-              embedded
-              onClose={() => navigate('home')}
-              onStartNewAssessment={() => startAssessment('deep', false)}
-            />
-          )}
-
-          {view === 'guide' && (
-            <KidneyCareGuide
-              onStartAssessment={(mode) => startAssessment(mode, false)}
-            />
-          )}
+            {view === 'guide' && (
+              <KidneyCareGuide
+                onStartAssessment={(mode) => startAssessment(mode, false)}
+              />
+            )}
           </div>
 
           <footer className="figma-footer no-print">
@@ -523,6 +512,39 @@ function App() {
           </footer>
         </main>
       </div>
+
+      {/* Bottom Spatial Glass Dock (Mobile / Tablet < 1024px) */}
+      <nav
+        className="figma-mobile-dock no-print"
+        aria-label="Điều hướng trên di động"
+      >
+        {NAV_ITEMS.map((item) => {
+          const isActive = view === item.view
+          return (
+            <button
+              key={item.view}
+              type="button"
+              data-mobile-nav-view={item.view}
+              aria-current={isActive ? 'page' : undefined}
+              className={`figma-mobile-dock-btn ${isActive ? 'is-active' : ''}`}
+              onClick={() => {
+                if (item.view === 'assessment') {
+                  if (view !== 'assessment') {
+                    startAssessment('deep', false)
+                  }
+                } else if (item.view === 'history') {
+                  handleOpenHistory()
+                } else {
+                  navigate(item.view)
+                }
+              }}
+            >
+              <FigmaIcon name={item.icon} size={20} />
+              <span>{item.shortLabel}</span>
+            </button>
+          )
+        })}
+      </nav>
 
       <AuthModal />
     </div>

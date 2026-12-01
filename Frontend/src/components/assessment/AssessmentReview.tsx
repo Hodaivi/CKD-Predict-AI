@@ -9,7 +9,7 @@ import type {
   CkdValidationErrors,
 } from '../../types/ckd.ts'
 import { validateField } from '../../utils/validation.ts'
-import { HeartPulseIcon } from '../Icons.tsx'
+import { BioOrgan3DVisualizer } from '../spatial/BioOrgan3DVisualizer.tsx'
 
 interface AssessmentReviewProps {
   animClassName?: string
@@ -343,12 +343,7 @@ export function AssessmentReview({
           aria-live="polite"
         >
           <div className="wizard-loading-header">
-            <span className="wizard-analyzing-emblem" aria-hidden="true">
-              <span className="wizard-spinner" />
-              <span className="wizard-analyzing-heart">
-                <HeartPulseIcon size={20} />
-              </span>
-            </span>
+            <BioOrgan3DVisualizer variant="analyzing" />
             <div>
               <p className="wizard-loading-title">
                 Đang tổng hợp các chỉ số và đối chiếu mức độ an toàn...

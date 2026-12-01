@@ -1,42 +1,94 @@
 /* ==========================================================================
-   CKD Predict AI – Editorial Clinical Calm Design System (Taste Skill 2.5.1)
-   Palette: Warm Cream (#FAF8F4), Soft Sage (#EEF3EE), Deep Clinical Teal (#0F5C56)
-   Typography: Lora (Display/Headings) + Be Vietnam Pro (Body/UI)
-   Compliance: WCAG 2.2 AA, Keyboard Navigation, Reduced Motion
+   CKD Predict AI – Spatial 3D & Editorial Craft Design System
+   Palette: Porcelain Tactile (#F6F5F0) & Bio-Emerald (#065F46 / #0D9488)
+   Typography: Bricolage Grotesque (Display) + Be Vietnam Pro (Body) + Space Grotesk (Metrics)
+   Token Hierarchy: Primitive -> Semantic -> Component
+   Compliance: WCAG 2.2 AA, Keyboard Navigation, Reduced Motion, Print A4
    ========================================================================== */
 
 :root {
-  /* KidneyCare Medical Palette (Figma Make) */
-  --color-cream: #f8fafc;           /* Soft Slate-50 canvas */
-  --color-sage-soft: #f3f8f6;       /* Soft Medical Sage wash */
-  --color-sage-tint: #edf5ef;       /* Hero & mint banner tint */
-  --color-surface: #ffffff;         /* Pure white elevated cards */
+  /* ------------------------------------------------------------------------
+     1. PRIMITIVE TOKENS (Raw Values)
+     ------------------------------------------------------------------------ */
+  --porcelain-50: #f6f5f0;
+  --porcelain-100: #eeece4;
+  --porcelain-200: #e3e0d5;
 
-  /* Clinical Teal & Slate Accents */
-  --color-primary: #0f766e;         /* Teal-700 primary */
-  --color-primary-hover: #115e59;   /* Teal-800 hover */
-  --color-sage-accent: #134e4a;     /* Teal-900 accent */
-  --color-teal-soft: #f0fdfa;       /* Teal-50 soft pill background */
-  --color-on-primary: #ffffff;
+  --pure-white: #ffffff;
+  --slate-900: #0f172a;
+  --slate-800: #1e293b;
+  --slate-600: #475569;
+  --slate-500: #64748b;
+  --slate-300: #cbd5e1;
+  --slate-200: #e2e8f0;
 
-  /* Ink & Typography */
-  --color-ink: #1e293b;             /* Slate-800 high-contrast heading */
-  --color-ink-secondary: #475569;   /* Slate-600 body */
-  --color-ink-muted: #64748b;       /* Slate-500 captions */
+  --emerald-950: #022c22;
+  --emerald-900: #064e3b;
+  --emerald-800: #065f46;
+  --emerald-600: #059669;
+  --emerald-50: #ecfdf5;
 
-  /* Hairlines & Borders */
-  --color-border: #e2e8f0;          /* Slate-200 */
-  --color-border-strong: #cbd5e1;   /* Slate-300 */
+  --teal-800: #115e59;
+  --teal-700: #0f766e;
+  --teal-600: #0d9488;
+  --teal-400: #2dd4bf;
+  --teal-100: #ccfbf1;
+  --teal-50: #f0fdfa;
 
-  /* Clinical Notice */
-  --color-notice-bg: #f3f8f6;
-  --color-notice-border: #0f766e;
-  --color-info-bg: #f0f9ff;
-  --color-info-border: #0284c7;
+  --sky-700: #0369a1;
+  --sky-600: #0284c7;
+  --sky-100: #e0f2fe;
+  --sky-50: #f0f9ff;
+
+  --amber-700: #b45309;
+  --amber-600: #d97706;
+  --amber-100: #fef3c7;
+  --amber-50: #fffbeb;
+
+  --rose-700: #be123c;
+  --rose-600: #e11d48;
+  --rose-500: #f43f5e;
+  --rose-100: #ffe4e6;
+  --rose-50: #fff1f2;
+
+  /* ------------------------------------------------------------------------
+     2. SEMANTIC TOKENS (Purpose Aliases)
+     ------------------------------------------------------------------------ */
+  --color-cream: var(--porcelain-50);
+  --color-sage-soft: #eef5f2;
+  --color-sage-tint: #e4efe9;
+  --color-surface: var(--pure-white);
+
+  --surface-glass: rgba(255, 255, 255, 0.94);
+  --surface-glass-strong: #ffffff;
+  --border-glass: #e2e8f0;
+  --specular-top:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(6, 95, 70, 0.04);
+
+  --color-primary: var(--emerald-800);
+  --color-primary-bright: var(--teal-600);
+  --color-primary-hover: var(--emerald-900);
+  --color-sage-accent: var(--teal-800);
+  --color-teal-soft: var(--teal-50);
+  --color-on-primary: var(--pure-white);
+
+  --color-ink: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748b;
+
+  --color-border: #e2e8f0;
+  --color-border-strong: var(--slate-300);
+
+  --color-notice-bg: #eef5f2;
+  --color-notice-border: var(--teal-600);
+  --color-info-bg: var(--sky-50);
+  --color-info-border: var(--sky-600);
 
   /* Typography */
-  --font-heading: 'Inter', 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-body: 'Inter', 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Bricolage Grotesque', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --font-body: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-metric: 'Space Grotesk', 'Be Vietnam Pro', monospace;
 
   /* Spacing Scale (8px editorial rhythm) */
   --space-1: 4px;
@@ -50,17 +102,25 @@
   --space-9: 88px;
 
   /* Radii (Soft editorial) */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
   --radius-xl: 24px;
   --radius-full: 9999px;
 
-  /* Shadows (Soft Layered Elevation on #F8FAFC) */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 118, 110, 0.02);
-  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04), 0 8px 24px -4px rgba(15, 118, 110, 0.07);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06), 0 16px 36px -6px rgba(15, 118, 110, 0.11);
-  --shadow-lg: 0 10px 24px rgba(15, 23, 42, 0.08), 0 24px 48px -8px rgba(15, 118, 110, 0.14);
+  /* Tinted Ambient Shadows */
+  --shadow-xs:
+    0 1px 2px rgba(6, 78, 59, 0.04),
+    0 2px 6px rgba(15, 23, 42, 0.03);
+  --shadow-sm:
+    0 4px 12px rgba(15, 23, 42, 0.04),
+    0 12px 28px -6px rgba(6, 95, 70, 0.09);
+  --shadow-md:
+    0 8px 20px rgba(15, 23, 42, 0.05),
+    0 22px 44px -10px rgba(6, 95, 70, 0.14);
+  --shadow-lg:
+    0 14px 32px rgba(15, 23, 42, 0.08),
+    0 32px 60px -12px rgba(6, 95, 70, 0.18);
 
   /* Layout */
   --container-max: 1160px;
@@ -69,8 +129,16 @@
   /* Motion */
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --transition-fast: 160ms var(--ease-editorial);
   --transition-base: 260ms var(--ease-editorial);
+
+  /* ------------------------------------------------------------------------
+     3. COMPONENT TOKENS
+     ------------------------------------------------------------------------ */
+  --btn-primary-bg: linear-gradient(135deg, var(--emerald-800) 0%, var(--teal-600) 100%);
+  --btn-primary-bg-hover: linear-gradient(135deg, var(--emerald-900) 0%, var(--teal-700) 100%);
+  --dock-glass-bg: rgba(255, 255, 255, 0.84);
 }
 
 *,
@@ -88,8 +156,8 @@ html {
 body {
   margin: 0;
   font-family: var(--font-body);
-  font-size: 1.125rem; /* 18px comfortable reading size for patients & seniors */
-  line-height: 1.7;
+  font-size: 1.0625rem;
+  line-height: 1.65;
   color: var(--color-ink);
   background-color: var(--color-cream);
   -webkit-font-smoothing: antialiased;
@@ -109,7 +177,8 @@ h3 {
   font-family: var(--font-heading);
   color: var(--color-ink);
   margin: 0;
-  line-height: 1.22;
+  line-height: 1.18;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
@@ -129,21 +198,21 @@ a {
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: rgba(15, 92, 86, 0.14);
+  -webkit-tap-highlight-color: rgba(13, 148, 136, 0.14);
 }
 
 button {
   font-family: inherit;
   cursor: pointer;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: rgba(15, 92, 86, 0.14);
+  -webkit-tap-highlight-color: rgba(13, 148, 136, 0.14);
 }
 
 /* Keyboard Focus Ring (WCAG 2.2 AA) */
 :focus-visible {
-  outline: 3px solid var(--color-primary);
+  outline: 3px solid var(--teal-600);
   outline-offset: 3px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 /* Skip Link */
@@ -177,7 +246,7 @@ button {
 
 @media (max-width: 768px) {
   body {
-    font-size: 1.0625rem; /* 17px on tablet/mobile */
+    font-size: 1rem;
   }
 
   .container {
@@ -186,57 +255,115 @@ button {
 }
 
 @media (max-width: 480px) {
-  body {
-    font-size: 1rem; /* 16px on small phones */
-  }
-
   .container {
     padding-inline: var(--space-4);
   }
 }
 
-/* Subtle Hero Entrance (once on load) */
+/* ==========================================================================
+   Ambient Organic Aura Layer (Porcelain Backdrop Depth)
+   ========================================================================== */
+.spatial-ambient-aura {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.spatial-aura-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(84px);
+  opacity: 0.36;
+  will-change: transform;
+  animation: auraDriftSlow 22s ease-in-out infinite alternate;
+}
+
+.spatial-aura-orb--emerald {
+  width: min(560px, 58vw);
+  height: min(560px, 58vw);
+  top: -140px;
+  right: -80px;
+  background: radial-gradient(circle, var(--teal-100) 0%, rgba(204, 251, 241, 0) 70%);
+}
+
+.spatial-aura-orb--sky {
+  width: min(480px, 50vw);
+  height: min(480px, 50vw);
+  top: 28%;
+  left: -120px;
+  background: radial-gradient(circle, var(--sky-100) 0%, rgba(224, 242, 254, 0) 72%);
+  animation-delay: -7s;
+  animation-duration: 26s;
+}
+
+.spatial-aura-orb--amber {
+  width: min(440px, 46vw);
+  height: min(440px, 46vw);
+  bottom: -140px;
+  right: 18%;
+  background: radial-gradient(circle, var(--amber-100) 0%, rgba(254, 243, 199, 0) 72%);
+  animation-delay: -13s;
+  animation-duration: 24s;
+}
+
+@keyframes auraDriftSlow {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-18px, 22px, 0) scale(0.97);
+  }
+}
+
+/* ==========================================================================
+   Spatial Z-Axis & Editorial Motion Keyframes
+   ========================================================================== */
 @keyframes heroFadeUp {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: perspective(1200px) translate3d(0, 16px, -32px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 @keyframes viewFadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: perspective(1200px) translate3d(0, 12px, -36px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 @keyframes wizardSlideFromRight {
   from {
     opacity: 0;
-    transform: translateX(22px);
+    transform: perspective(1200px) translate3d(26px, 0, -24px) rotateY(-2deg);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: none;
   }
 }
 
 @keyframes wizardSlideFromLeft {
   from {
     opacity: 0;
-    transform: translateX(-22px);
+    transform: perspective(1200px) translate3d(-26px, 0, -24px) rotateY(2deg);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: none;
   }
 }
 
@@ -252,22 +379,22 @@ button {
 @keyframes modalDialogPop {
   from {
     opacity: 0;
-    transform: scale(0.95) translateY(6px);
+    transform: perspective(1200px) translate3d(0, 14px, -50px) scale(0.95);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: none;
   }
 }
 
 @keyframes resultCascadeIn {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: perspective(1200px) translate3d(0, 14px, -28px) scale(0.99);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -304,7 +431,7 @@ button {
     transform: scale(0.97);
   }
   45% {
-    transform: scale(1.025);
+    transform: scale(1.03);
   }
   100% {
     transform: scale(1);
@@ -321,11 +448,11 @@ button {
 }
 
 .view-transition-enter {
-  animation: viewFadeSlideUp 280ms var(--ease-out-expo) both;
+  animation: viewFadeSlideUp 320ms var(--ease-out-expo) both;
 }
 
 .reveal-block {
-  animation: resultCascadeIn 440ms var(--ease-out-expo) both;
+  animation: resultCascadeIn 480ms var(--ease-out-expo) both;
 }
 
 .reveal-delay-0 {
@@ -358,6 +485,7 @@ button {
     scroll-behavior: auto;
   }
 
+  .spatial-aura-orb,
   [data-enter],
   [data-enter='delay'],
   .view-transition-enter,
@@ -379,7 +507,9 @@ button {
 }
 
 @media print {
-  .no-print {
+  .no-print,
+  .spatial-ambient-aura,
+  .spatial-card-sheen {
     display: none !important;
   }
 
@@ -389,14 +519,21 @@ button {
   .wizard-step-forward,
   .wizard-step-backward,
   .result-panel,
-  .result-summary-card,
-  .result-card,
-  .result-comparison-grid,
+  .result-surface,
   .result-disclaimer-box,
-  .quick-result-box {
+  .quick-result-box,
+  .spatial-card-outer,
+  .spatial-card-body,
+  .spatial-z-1,
+  .spatial-z-2,
+  .spatial-z-3 {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+    perspective: none !important;
+    transform-style: flat !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }

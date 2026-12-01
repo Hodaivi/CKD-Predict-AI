@@ -197,6 +197,11 @@ export function HistoryPanel({
   const polylinePoints = points
     .map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
     .join(' ')
+  const baselineY = chartH - padY
+  const areaPoints =
+    points.length > 1
+      ? `${points[0].x.toFixed(1)},${baselineY.toFixed(1)} ${polylinePoints} ${points[points.length - 1].x.toFixed(1)},${baselineY.toFixed(1)}`
+      : ''
 
   const metricSubtitle =
     metric === 'risk'
@@ -273,23 +278,64 @@ export function HistoryPanel({
         <p className="history-empty-text">Đang mở sổ theo dõi sức khỏe của bạn...</p>
       ) : visibleRecords.length === 0 ? (
         <div className="history-empty-box">
-          <div className="history-empty-icon" aria-hidden="true">
-            <FigmaIcon name="chart" size={32} />
+          <div className="history-empty-content">
+            <div className="history-empty-icon" aria-hidden="true">
+              <FigmaIcon name="chart" size={30} />
+            </div>
+            <h2 className="history-empty-heading">
+              Hành trình theo dõi bắt đầu từ lần đầu tiên
+            </h2>
+            <p className="history-empty-text">
+              Bạn chưa lưu kết quả kiểm tra nào. Sau khi xem kết quả phân tích, hãy bấm
+              nút Lưu để theo dõi diễn biến sức khỏe qua biểu đồ thời gian.
+            </p>
+            {onStartNewAssessment && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onStartNewAssessment}
+              >
+                Bắt đầu kiểm tra mới
+              </button>
+            )}
           </div>
-          <h2 className="history-empty-heading">Hành trình theo dõi bắt đầu từ lần đầu tiên</h2>
-          <p className="history-empty-text">
-            Bạn chưa lưu kết quả kiểm tra nào. Sau khi xem kết quả phân tích, hãy bấm nút
-            Lưu để theo dõi diễn biến sức khỏe về sau.
-          </p>
-          {onStartNewAssessment && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={onStartNewAssessment}
+
+          {/* Đồ họa minh họa biểu đồ xu hướng mờ tinh tế */}
+          <div className="history-empty-visual" aria-hidden="true">
+            <svg
+              viewBox="0 0 280 136"
+              className="history-empty-chart-svg"
+              fill="none"
             >
-              Bắt đầu kiểm tra mới
-            </button>
-          )}
+              <defs>
+                <linearGradient id="emptyTrendFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0d9488" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="#0d9488" stopOpacity="0.01" />
+                </linearGradient>
+              </defs>
+              <line x1="16" y1="30" x2="264" y2="30" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="4 4" />
+              <line x1="16" y1="68" x2="264" y2="68" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="4 4" />
+              <line x1="16" y1="106" x2="264" y2="106" stroke="#cbd5e1" strokeWidth="1" />
+              <path
+                d="M28 84 C68 78, 92 48, 128 56 C164 64, 198 34, 250 38 L250 106 L28 106 Z"
+                fill="url(#emptyTrendFill)"
+              />
+              <path
+                d="M28 84 C68 78, 92 48, 128 56 C164 64, 198 34, 250 38"
+                stroke="#0d9488"
+                strokeOpacity="0.55"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <circle cx="28" cy="84" r="4.5" fill="#ffffff" stroke="#0d9488" strokeWidth="2" strokeOpacity="0.7" />
+              <circle cx="128" cy="56" r="4.5" fill="#ffffff" stroke="#0d9488" strokeWidth="2" strokeOpacity="0.7" />
+              <circle cx="192" cy="41" r="4.5" fill="#ffffff" stroke="#0d9488" strokeWidth="2" strokeOpacity="0.7" />
+              <circle cx="250" cy="38" r="5" fill="#0d9488" fillOpacity="0.75" stroke="#ffffff" strokeWidth="2" />
+            </svg>
+            <span className="history-empty-visual-caption">
+              Biểu đồ xu hướng sẽ hiển thị tại đây
+            </span>
+          </div>
         </div>
       ) : (
         <>
@@ -343,6 +389,12 @@ export function HistoryPanel({
                 role="img"
                 aria-label="Biểu đồ theo dõi diễn biến sức khỏe thận qua các lần đã lưu"
               >
+                <defs>
+                  <linearGradient id="historyAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0d9488" stopOpacity="0.24" />
+                    <stop offset="100%" stopColor="#0d9488" stopOpacity="0.01" />
+                  </linearGradient>
+                </defs>
                 {/* Trục & đường gióng */}
                 <line
                   x1={padX}
@@ -397,16 +449,19 @@ export function HistoryPanel({
                   strokeDasharray="6 4"
                 />
 
-                {/* Đường xu hướng */}
+                {/* Vùng gradient & Đường xu hướng */}
                 {points.length > 1 && (
-                  <polyline
-                    fill="none"
-                    stroke="#0f766e"
-                    strokeWidth="3"
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    points={polylinePoints}
-                  />
+                  <>
+                    <polygon fill="url(#historyAreaGrad)" points={areaPoints} />
+                    <polyline
+                      fill="none"
+                      stroke="#0f766e"
+                      strokeWidth="3"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      points={polylinePoints}
+                    />
+                  </>
                 )}
 
                 {/* Các điểm */}

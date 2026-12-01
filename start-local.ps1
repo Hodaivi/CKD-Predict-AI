@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Khởi động an toàn CKD Predict AI cục bộ (FastAPI Backend + React Frontend).
