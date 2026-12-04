@@ -72,8 +72,10 @@ export function VolumetricRiskDial3D({
   const thInner = polarToCartesian(cx, cy, r - 17, thresholdAngle)
   const thOuter = polarToCartesian(cx, cy, r + 15, thresholdAngle)
 
-  const riskPercent = Math.round(clampedScore * 100)
-  const animatedPercent = useCountUp(riskPercent, { durationMs: 1000, decimals: 0 })
+  const riskPercent = Number((clampedScore * 100).toFixed(1))
+  const riskPercentText = riskPercent.toFixed(1).replace('.', ',')
+  const animatedPercent = useCountUp(riskPercent, { durationMs: 1000, decimals: 1 })
+  const animatedPercentText = animatedPercent.toFixed(1).replace('.', ',')
 
   const levelMeta =
     clampedScore < clampedThreshold
@@ -121,7 +123,7 @@ export function VolumetricRiskDial3D({
           viewBox="0 0 320 180"
           className="dial-3d-svg"
           role="img"
-          aria-label={`Biểu đồ đồng hồ 3D mức độ nguy cơ ước tính ${riskPercent}%`}
+          aria-label={`Biểu đồ đồng hồ 3D mức độ nguy cơ ước tính ${riskPercentText}%`}
         >
           <defs>
             <linearGradient id={`dialWell-${uid}`} x1="0" y1="0" x2="0" y2="1">
@@ -246,7 +248,7 @@ export function VolumetricRiskDial3D({
 
         <div className="dial-3d-readout">
           <span id={scoreValueId} className="dial-3d-score-big">
-            {animatedPercent}%
+            {animatedPercentText}%
           </span>
           <span className="gauge-score-caption">Mức độ nguy cơ ước tính</span>
           <span className={`gauge-zone-pill ${levelMeta.badgeClass}`}>

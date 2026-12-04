@@ -8,6 +8,8 @@ import type {
   AuthLoginPayload,
   AuthRegisterPayload,
   AuthResponse,
+  ChatRequestPayload,
+  ChatResponse,
   CkdPredictPayload,
   CkdPredictResponse,
   FactorContribution,
@@ -676,4 +678,38 @@ export async function clearAllHistory(
     throw new ApiError('INVALID_SCHEMA', 'Phản hồi xóa lịch sử không hợp lệ.')
   }
   return { deleted_count: raw.deleted_count }
+}
+
+export async function sendChatMessage(
+  payload: ChatRequestPayload,
+  options: ApiCallOptions = {}
+): Promise<ChatResponse> {
+  const baseUrl = (options.baseUrl ?? API_BASE_URL).replace(/\/+$/, '')
+  const raw = await requestJson<unknown>(`${baseUrl}${API_ENDPOINTS.chat}`, {
+    method: 'POST',
+    body: payload,
+    timeoutMs: options.timeoutMs ?? 20000,
+    signal: options.signal,
+    fetchImpl: options.fetchImpl,
+  })
+  if (
+    !isPlainObject(raw) ||
+    typeof raw.reply !== 'string' ||
+    (raw.source !== 'gemini' &&
+      raw.source !== 'openai' &&
+      raw.source !== 'fallback') ||
+    typeof raw.used_clinical_context !== 'boolean' ||
+    typeof raw.disclaimer !== 'string'
+  ) {
+    throw new ApiError(
+      'INVALID_SCHEMA',
+      'Phản hồi từ trợ lý AI không đúng cấu trúc.'
+    )
+  }
+  return {
+    reply: raw.reply,
+    source: raw.source,
+    used_clinical_context: raw.used_clinical_context,
+    disclaimer: raw.disclaimer,
+  }
 }

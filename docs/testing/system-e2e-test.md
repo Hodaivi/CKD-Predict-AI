@@ -1,5 +1,7 @@
 # CKD Predict AI – Báo cáo kiểm thử toàn hệ thống (System E2E Test – Bước 7.6)
 
+> **Ghi chú lịch sử (Cập nhật 2026-12-04):** Đây là biên bản E2E gốc mốc **2026-11-29** trước khi mô hình được hiệu chỉnh xác suất Platt Scaling (`min_samples_leaf=4` + `CalibratedClassifierCV`) và kẹp biên lâm sàng `[0.015, 0.985]`. Vì vậy các giá trị thô cũ `0` và `1` trong bảng `TC-A`/`TC-C` dưới đây thuộc phiên bản trước hiệu chỉnh; ở phiên bản hiện tại xác suất luôn nằm trong `[0.015, 0.985]` và hiển thị 1 chữ số thập phân. Xem hiện trạng tại [MODEL_LIMITATIONS.md](../MODEL_LIMITATIONS.md) và [PROJECT_CURRENT_STATUS.md](../PROJECT_CURRENT_STATUS.md).
+
 - **Ngày kiểm thử:** 2026-11-29
 - **Luồng kiểm thử đầy đủ:** `React Homepage → AssessmentWizard (useReducer) → Validation → AssessmentReview → apiClient/ckdApi → FastAPI (/predict) → Predictor → CKD-8 Random Forest (.joblib) → Runtime Response Validation → AssessmentResult`
 - **Phạm vi dữ liệu:** Chỉ sử dụng 3 bộ dữ liệu giả lập `TC-A`, `TC-B`, `TC-C` (không dùng dữ liệu bệnh nhân thật).

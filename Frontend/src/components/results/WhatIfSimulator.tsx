@@ -124,15 +124,20 @@ export function WhatIfSimulator({
     setSimError(null)
   }
 
-  const originalPct = Math.round(originalResult.probability_model_ckd * 100)
+  const originalPct = Number((originalResult.probability_model_ckd * 100).toFixed(1))
+  const originalPctText = formatViNumber(originalPct, 1)
   const activeResult = isModified && simResult ? simResult : originalResult
-  const simPct = Math.round(activeResult.probability_model_ckd * 100)
+  const simPct = Number((activeResult.probability_model_ckd * 100).toFixed(1))
+  const simPctText = formatViNumber(simPct, 1)
   const animatedSimPct = useCountUp(simPct, {
     durationMs: 420,
-    decimals: 0,
+    decimals: 1,
     startFromZero: false,
   })
-  const deltaPct = simPct - originalPct
+  const animatedSimPctText = animatedSimPct.toFixed(1).replace('.', ',')
+  const deltaPct = Number((simPct - originalPct).toFixed(1))
+  const absDeltaPctText = formatViNumber(Math.abs(deltaPct), 1)
+  const signedDeltaPctText = formatViNumber(deltaPct, 1)
 
   const bpMin = Math.min(60, Math.floor(originalPayload.bp))
   const bpMax = Math.max(180, Math.ceil(originalPayload.bp))
@@ -178,7 +183,7 @@ export function WhatIfSimulator({
         <div className="whatif-compare-box">
           <span className="whatif-compare-label">Mức nguy cơ ban đầu</span>
           <strong id="whatif-orig-pct" className="whatif-compare-value">
-            {originalPct}%
+            {originalPctText}%
           </strong>
           {originalResult.egfr_value != null && (
             <span className="whatif-compare-sub">
@@ -202,7 +207,7 @@ export function WhatIfSimulator({
               deltaPct < 0 ? 'is-improved' : deltaPct > 0 ? 'is-higher' : ''
             }`}
           >
-            {animatedSimPct}%
+            {animatedSimPctText}%
           </strong>
           {activeResult.egfr_value != null && (
             <span id="whatif-sim-egfr" className="whatif-compare-sub">
@@ -233,10 +238,10 @@ export function WhatIfSimulator({
             : simLoading
               ? 'Đang tính toán mức nguy cơ giả lập...'
               : deltaPct < 0
-                ? `Giảm từ ${originalPct}% xuống còn ${simPct}% — Giảm ${Math.abs(deltaPct)}% nguy cơ`
+                ? `Giảm từ ${originalPctText}% xuống còn ${simPctText}% — Giảm ${absDeltaPctText}% nguy cơ`
                 : deltaPct > 0
-                  ? `Tăng từ ${originalPct}% lên ${simPct}% (+${deltaPct}% mức nguy cơ)`
-                  : `Mức nguy cơ giữ nguyên ở ${simPct}% với tổ hợp chỉ số này`}
+                  ? `Tăng từ ${originalPctText}% lên ${simPctText}% (+${signedDeltaPctText}% mức nguy cơ)`
+                  : `Mức nguy cơ giữ nguyên ở ${simPctText}% với tổ hợp chỉ số này`}
         </span>
       </div>
 

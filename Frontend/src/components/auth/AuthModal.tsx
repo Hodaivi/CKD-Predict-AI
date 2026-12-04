@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { GOOGLE_CLIENT_ID } from '../../config/api.ts'
 import { useAuth } from '../../context/authContextValue.ts'
 import { ApiError } from '../../services/apiClient.ts'
@@ -7,8 +7,55 @@ import {
   requestPasswordReset,
 } from '../../services/ckdApi.ts'
 import { FigmaIcon } from '../FigmaIcons.tsx'
-import { CloseIcon } from '../Icons.tsx'
+import { ArrowRightIcon, CheckCircleIcon, CloseIcon } from '../Icons.tsx'
 import './AuthModal.css'
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+type StrengthTone = 'weak' | 'medium' | 'strong' | 'very-strong'
+
+interface PasswordStrengthResult {
+  level: 1 | 2 | 3 | 4
+  tone: StrengthTone
+  label: string
+}
+
+function getPasswordStrength(password: string): PasswordStrengthResult {
+  if (password.length < 6) {
+    return {
+      level: 1,
+      tone: 'weak',
+      label: 'Quá ngắn (tối thiểu 6 ký tự)',
+    }
+  }
+
+  const hasLower = /[a-z]/.test(password)
+  const hasUpper = /[A-Z]/.test(password)
+  const hasNumber = /\d/.test(password)
+  const hasSpecial = /[^A-Za-z0-9]/.test(password)
+
+  if (password.length >= 10 && hasLower && hasUpper && hasNumber && hasSpecial) {
+    return {
+      level: 4,
+      tone: 'very-strong',
+      label: 'Rất mạnh',
+    }
+  }
+
+  if (password.length >= 8 && hasLower && hasUpper && hasNumber) {
+    return {
+      level: 3,
+      tone: 'strong',
+      label: 'Mạnh',
+    }
+  }
+
+  return {
+    level: 2,
+    tone: 'medium',
+    label: 'Trung bình (nên thêm chữ hoa hoặc số)',
+  }
+}
 
 interface GoogleIdentityApi {
   accounts?: {
@@ -32,9 +79,18 @@ interface GoogleIdentityApi {
   }
 }
 
-export function AuthModal() {
+interface AuthModalProps {
+  onNavigateHome?: () => void
+}
+
+export function AuthModal({ onNavigateHome }: AuthModalProps) {
+  const { authModalOpen } = useAuth()
+  if (!authModalOpen) return null
+  return <AuthModalDialog onNavigateHome={onNavigateHome} />
+}
+
+function AuthModalDialog({ onNavigateHome }: AuthModalProps) {
   const {
-    authModalOpen,
     authModalMode,
     authModalHint,
     closeAuthModal,
@@ -47,7 +103,16 @@ export function AuthModal() {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false)
+  const [touchedFields, setTouchedFields] = useState({
+    fullName: false,
+    email: false,
+    confirmPassword: false,
+  })
+  const [duplicateEmailError, setDuplicateEmailError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [successBanner, setSuccessBanner] = useState<string | null>(null)
@@ -81,20 +146,37 @@ export function AuthModal() {
     }
   }, [resendCooldown])
 
+  const resetAllFormState = useCallback(() => {
+    setFullName('')
+    setEmail('')
+    setPassword('')
+    setConfirmPassword('')
+    setShowPassword(false)
+    setShowConfirmPassword(false)
+    setAcceptedPrivacy(false)
+    setTouchedFields({
+      fullName: false,
+      email: false,
+      confirmPassword: false,
+    })
+    setDuplicateEmailError(false)
+    setForgotStage('none')
+    setOtpCode('')
+    setNewPassword('')
+    setForgotMessage(null)
+    setResendCooldown(0)
+    setSuccessBanner(null)
+    setError(null)
+    setGisUnavailable(false)
+  }, [])
+
   useEffect(() => {
-    if (!authModalOpen) return
     const timer = window.setTimeout(() => {
       firstInputRef.current?.focus()
     }, 30)
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !submitting) {
-        setForgotStage('none')
-        setOtpCode('')
-        setNewPassword('')
-        setForgotMessage(null)
-        setResendCooldown(0)
-        setSuccessBanner(null)
-        setError(null)
+        resetAllFormState()
         closeAuthModal()
       }
     }
@@ -103,11 +185,11 @@ export function AuthModal() {
       window.clearTimeout(timer)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [authModalOpen, authModalMode, submitting, closeAuthModal])
+  }, [authModalMode, forgotStage, submitting, closeAuthModal, resetAllFormState])
 
   // Nạp và hiển thị nút "Tiếp tục với Google" chuẩn Google Identity Services (GIS)
   useEffect(() => {
-    if (!authModalOpen || forgotStage !== 'none') return
+    if (forgotStage !== 'none') return
     if (!GOOGLE_CLIENT_ID) return
 
     let cancelled = false
@@ -171,39 +253,55 @@ export function AuthModal() {
       cancelled = true
       if (pollInterval !== null) window.clearInterval(pollInterval)
     }
-  }, [authModalOpen, forgotStage, authModalMode])
-
-  const resetModalTransientState = () => {
-    setForgotStage('none')
-    setOtpCode('')
-    setNewPassword('')
-    setForgotMessage(null)
-    setResendCooldown(0)
-    setSuccessBanner(null)
-    setError(null)
-    setGisUnavailable(false)
-  }
-
-  if (!authModalOpen) return null
+  }, [forgotStage, authModalMode])
 
   const isRegister = authModalMode === 'register'
   const isForgot = forgotStage !== 'none'
 
+  const normalizedFullName = fullName.trim().replace(/\s+/g, ' ')
+  const cleanEmailValue = email.trim()
+  const fullNameError =
+    isRegister && touchedFields.fullName && normalizedFullName.length < 2
+      ? 'Họ và tên cần tối thiểu 2 ký tự.'
+      : null
+  const emailError =
+    isRegister && touchedFields.email && !EMAIL_REGEX.test(cleanEmailValue)
+      ? 'Vui lòng nhập địa chỉ email hợp lệ.'
+      : null
+  const passwordsMatch =
+    isRegister &&
+    password.length >= 6 &&
+    confirmPassword.length > 0 &&
+    confirmPassword === password
+  const confirmPasswordError =
+    isRegister && confirmPassword.length > 0 && confirmPassword !== password
+      ? 'Mật khẩu xác nhận chưa khớp'
+      : null
+  const passwordStrength =
+    isRegister && password.length > 0 ? getPasswordStrength(password) : null
+  const isRegisterFormValid =
+    normalizedFullName.length >= 2 &&
+    EMAIL_REGEX.test(cleanEmailValue) &&
+    password.length >= 6 &&
+    confirmPassword === password &&
+    acceptedPrivacy
+
   const switchMode = (nextMode: 'login' | 'register') => {
+    if (submitting) return
+    resetAllFormState()
     setAuthModalMode(nextMode)
-    setError(null)
-    setSuccessBanner(null)
-    setForgotStage('none')
-    setOtpCode('')
-    setNewPassword('')
-    setForgotMessage(null)
-    setResendCooldown(0)
   }
 
   const handleCloseModal = () => {
     if (submitting) return
-    resetModalTransientState()
+    resetAllFormState()
     closeAuthModal()
+  }
+
+  const handleBrandNavigateHome = () => {
+    if (submitting) return
+    handleCloseModal()
+    onNavigateHome?.()
   }
 
   const handleSendResetOtp = async (e?: React.FormEvent) => {
@@ -283,30 +381,51 @@ export function AuthModal() {
     e.preventDefault()
     if (submitting) return
     setError(null)
+    setDuplicateEmailError(false)
 
     const cleanEmail = email.trim()
-    if (isRegister && fullName.trim().length < 2) {
-      setError('Vui lòng nhập họ và tên đầy đủ (ít nhất 2 ký tự).')
-      return
-    }
-    if (cleanEmail.length < 3 || !cleanEmail.includes('@')) {
-      setError('Vui lòng nhập địa chỉ email hợp lệ (ví dụ: tenban@gmail.com).')
-      return
-    }
-    if (isRegister && password.length < 6) {
-      setError('Mật khẩu cần có ít nhất 6 ký tự để bảo mật tài khoản.')
-      return
-    }
-    if (!isRegister && password.length === 0) {
-      setError('Vui lòng nhập mật khẩu của bạn.')
-      return
+    if (isRegister) {
+      setTouchedFields({
+        fullName: true,
+        email: true,
+        confirmPassword: true,
+      })
+      if (normalizedFullName.length < 2) {
+        setError('Vui lòng nhập họ và tên đầy đủ (ít nhất 2 ký tự).')
+        return
+      }
+      if (!EMAIL_REGEX.test(cleanEmail)) {
+        setError('Vui lòng nhập địa chỉ email hợp lệ (ví dụ: tenban@gmail.com).')
+        return
+      }
+      if (password.length < 6) {
+        setError('Mật khẩu cần có ít nhất 6 ký tự để bảo mật tài khoản.')
+        return
+      }
+      if (confirmPassword !== password) {
+        setError('Mật khẩu xác nhận chưa khớp.')
+        return
+      }
+      if (!acceptedPrivacy) {
+        setError('Vui lòng đồng ý chính sách bảo mật dữ liệu sức khỏe của KidneyCare.')
+        return
+      }
+    } else {
+      if (cleanEmail.length < 3 || !cleanEmail.includes('@')) {
+        setError('Vui lòng nhập địa chỉ email hợp lệ (ví dụ: tenban@gmail.com).')
+        return
+      }
+      if (password.length === 0) {
+        setError('Vui lòng nhập mật khẩu của bạn.')
+        return
+      }
     }
 
     setSubmitting(true)
     try {
       if (isRegister) {
         await register({
-          full_name: fullName.trim(),
+          full_name: normalizedFullName,
           email: cleanEmail,
           password,
         })
@@ -317,7 +436,15 @@ export function AuthModal() {
         })
       }
       setPassword('')
+      setConfirmPassword('')
     } catch (err) {
+      const isDuplicate =
+        isRegister &&
+        err instanceof ApiError &&
+        (err.status === 409 ||
+          (err.status === 400 &&
+            /tồn tại|đã được|exist|duplicate/i.test(err.userMessage)))
+      setDuplicateEmailError(isDuplicate)
       setError(
         err instanceof ApiError
           ? err.userMessage
@@ -346,20 +473,37 @@ export function AuthModal() {
         aria-labelledby="auth-modal-title"
       >
         <div className="auth-modal-header">
-          <div className="auth-modal-brand">
-            <span className="auth-modal-brand-icon" aria-hidden="true">
-              <FigmaIcon name="heart" size={22} />
-            </span>
-            <div>
-              <span className="auth-modal-kicker">Không gian cá nhân KidneyCare</span>
-              <h2 id="auth-modal-title" className="auth-modal-title">
-                {isForgot
-                  ? 'Khôi phục mật khẩu'
-                  : isRegister
-                    ? 'Tạo tài khoản miễn phí'
-                    : 'Đăng nhập tài khoản'}
-              </h2>
-            </div>
+          <div className="auth-modal-brand-wrap">
+            <button
+              type="button"
+              className="auth-modal-brand-btn"
+              onClick={handleBrandNavigateHome}
+              disabled={submitting}
+              aria-label="KidneyCare - Về trang Tổng quan"
+            >
+              <span className="auth-modal-brand-icon" aria-hidden="true">
+                <img
+                  src="/logo.png"
+                  alt=""
+                  width={34}
+                  height={34}
+                  className="auth-modal-logo-img"
+                />
+              </span>
+              <span className="auth-modal-brand-copy">
+                <span className="auth-modal-brand-name" translate="no">
+                  KidneyCare<span className="auth-modal-brand-dot">.</span>
+                </span>
+                <span className="auth-modal-kicker">Không gian cá nhân</span>
+              </span>
+            </button>
+            <h2 id="auth-modal-title" className="auth-modal-title">
+              {isForgot
+                ? 'Khôi phục mật khẩu'
+                : isRegister
+                  ? 'Tạo tài khoản miễn phí'
+                  : 'Đăng nhập tài khoản'}
+            </h2>
           </div>
 
           <button
@@ -412,7 +556,13 @@ export function AuthModal() {
         )}
 
         {forgotStage === 'email' && (
-          <form onSubmit={handleSendResetOtp} className="auth-form auth-forgot-panel" noValidate>
+          <form
+            key="forgot-email"
+            onSubmit={handleSendResetOtp}
+            className="auth-form auth-forgot-panel"
+            autoComplete="off"
+            noValidate
+          >
             <p className="auth-forgot-desc">
               Nhập địa chỉ email bạn đã đăng ký. Hệ thống sẽ gửi mã xác nhận gồm 6 chữ số về
               hộp thư của bạn để đặt lại mật khẩu mới.
@@ -464,8 +614,10 @@ export function AuthModal() {
 
         {forgotStage === 'otp' && (
           <form
+            key="forgot-otp"
             onSubmit={handleConfirmResetPassword}
             className="auth-form auth-forgot-panel"
+            autoComplete="off"
             noValidate
           >
             <div className="auth-email-sent-box" role="status">
@@ -587,7 +739,13 @@ export function AuthModal() {
               <span>hoặc dùng email của bạn</span>
             </div>
 
-            <form onSubmit={handleSubmit} className="auth-form" noValidate>
+            <form
+              key={authModalMode}
+              onSubmit={handleSubmit}
+              className="auth-form"
+              autoComplete={isRegister ? 'off' : 'on'}
+              noValidate
+            >
               {isRegister && (
                 <div className="auth-field">
                   <label htmlFor="auth-fullname" className="auth-label">
@@ -596,39 +754,75 @@ export function AuthModal() {
                   <input
                     ref={firstInputRef}
                     id="auth-fullname"
+                    name="register-fullname"
                     type="text"
-                    autoComplete="name"
-                    placeholder="Ví dụ: Hồ Đại Vĩ"
+                    autoComplete="off"
+                    placeholder="Ví dụ: Nguyen Van A"
                     value={fullName}
+                    aria-invalid={fullNameError ? true : undefined}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="auth-input"
+                    onBlur={() => {
+                      setFullName((prev) => prev.trim().replace(/\s+/g, ' '))
+                      setTouchedFields((prev) => ({ ...prev, fullName: true }))
+                    }}
+                    className={`auth-input ${fullNameError ? 'is-invalid' : ''}`.trim()}
                   />
+                  {fullNameError && (
+                    <p className="auth-field-error" role="alert">
+                      {fullNameError}
+                    </p>
+                  )}
                 </div>
               )}
 
               <div className="auth-field">
-                <label htmlFor="auth-identifier" className="auth-label">
+                <label
+                  htmlFor={isRegister ? 'auth-register-email' : 'auth-identifier'}
+                  className="auth-label"
+                >
                   Email của bạn
                 </label>
                 <input
                   ref={!isRegister ? firstInputRef : undefined}
-                  id="auth-identifier"
+                  id={isRegister ? 'auth-register-email' : 'auth-identifier'}
+                  name={isRegister ? 'register-email' : 'login-email'}
                   type="email"
-                  autoComplete="email"
+                  autoComplete={isRegister ? 'off' : 'email'}
                   placeholder="Ví dụ: tenban@gmail.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="auth-input"
+                  aria-invalid={emailError ? true : undefined}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (duplicateEmailError) {
+                      setDuplicateEmailError(false)
+                    }
+                  }}
+                  onBlur={() => {
+                    if (isRegister) {
+                      setEmail((prev) => prev.trim())
+                      setTouchedFields((prev) => ({ ...prev, email: true }))
+                    }
+                  }}
+                  className={`auth-input ${emailError ? 'is-invalid' : ''}`.trim()}
                 />
+                {emailError && (
+                  <p className="auth-field-error" role="alert">
+                    {emailError}
+                  </p>
+                )}
               </div>
 
               <div className="auth-field">
-                <label htmlFor="auth-password" className="auth-label">
+                <label
+                  htmlFor={isRegister ? 'auth-register-password' : 'auth-password'}
+                  className="auth-label"
+                >
                   Mật khẩu {isRegister ? '(từ 6 ký tự trở lên)' : ''}
                 </label>
                 <div className="auth-password-wrap">
                   <input
-                    id="auth-password"
+                    id={isRegister ? 'auth-register-password' : 'auth-password'}
+                    name={isRegister ? 'register-password' : 'login-password'}
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={isRegister ? 'new-password' : 'current-password'}
                     placeholder={
@@ -647,6 +841,26 @@ export function AuthModal() {
                     {showPassword ? 'Ẩn' : 'Hiện'}
                   </button>
                 </div>
+
+                {passwordStrength && (
+                  <div className="auth-strength" aria-live="polite">
+                    <div className="auth-strength-bars" aria-hidden="true">
+                      {[1, 2, 3, 4].map((step) => (
+                        <span
+                          key={step}
+                          className={`auth-strength-bar ${step <= passwordStrength.level
+                            ? `is-${passwordStrength.tone}`
+                            : ''
+                            }`.trim()}
+                        />
+                      ))}
+                    </div>
+                    <span className={`auth-strength-label is-${passwordStrength.tone}`}>
+                      {passwordStrength.label}
+                    </span>
+                  </div>
+                )}
+
                 {!isRegister && (
                   <div className="auth-password-meta-row">
                     <button
@@ -654,8 +868,7 @@ export function AuthModal() {
                       type="button"
                       className="auth-forgot-link"
                       onClick={() => {
-                        setError(null)
-                        setSuccessBanner(null)
+                        resetAllFormState()
                         setForgotStage('email')
                       }}
                     >
@@ -665,9 +878,86 @@ export function AuthModal() {
                 )}
               </div>
 
+              {isRegister && (
+                <div className="auth-field">
+                  <label htmlFor="auth-register-confirm-password" className="auth-label">
+                    Xác nhận mật khẩu
+                  </label>
+                  <div className="auth-password-wrap">
+                    <input
+                      id="auth-register-confirm-password"
+                      name="register-confirm-password"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      placeholder="Nhập lại mật khẩu phía trên"
+                      value={confirmPassword}
+                      aria-invalid={confirmPasswordError ? true : undefined}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      onBlur={() =>
+                        setTouchedFields((prev) => ({
+                          ...prev,
+                          confirmPassword: true,
+                        }))
+                      }
+                      className={`auth-input auth-input--password ${passwordsMatch ? 'auth-input--password-check' : ''
+                        } ${confirmPasswordError ? 'is-invalid' : ''}`.trim()}
+                    />
+                    {passwordsMatch && (
+                      <span
+                        className="auth-match-icon"
+                        aria-label="Mật khẩu xác nhận đã khớp"
+                      >
+                        <CheckCircleIcon size={18} />
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="auth-toggle-pw"
+                      aria-label={
+                        showConfirmPassword ? 'Ẩn xác nhận mật khẩu' : 'Hiện xác nhận mật khẩu'
+                      }
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    >
+                      {showConfirmPassword ? 'Ẩn' : 'Hiện'}
+                    </button>
+                  </div>
+                  {confirmPasswordError && (
+                    <p className="auth-field-error" role="alert">
+                      {confirmPasswordError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {isRegister && (
+                <label className="auth-consent-label">
+                  <input
+                    id="auth-privacy-consent"
+                    type="checkbox"
+                    checked={acceptedPrivacy}
+                    onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+                    className="auth-consent-checkbox"
+                  />
+                  <span>
+                    Tôi đồng ý lưu trữ dữ liệu kiểm tra sức khỏe riêng tư theo chính sách bảo mật
+                    của KidneyCare.
+                  </span>
+                </label>
+              )}
+
               {error && (
                 <div id="auth-error-msg" className="auth-error" role="alert">
-                  {error}
+                  <p className="auth-error-text">{error}</p>
+                  {duplicateEmailError && (
+                    <button
+                      type="button"
+                      className="auth-duplicate-cta"
+                      onClick={() => switchMode('login')}
+                    >
+                      <span>Chuyển sang Đăng nhập ngay</span>
+                      <ArrowRightIcon size={15} />
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -675,13 +965,22 @@ export function AuthModal() {
                 id="auth-submit-btn"
                 type="submit"
                 className="btn btn-primary auth-submit-btn"
-                disabled={submitting}
+                disabled={submitting || (isRegister && !isRegisterFormValid)}
               >
-                {submitting
-                  ? 'Đang xử lý...'
-                  : isRegister
-                    ? 'Đăng ký và bắt đầu kiểm tra'
-                    : 'Đăng nhập bằng Email'}
+                {submitting ? (
+                  <>
+                    <span className="auth-btn-spinner" aria-hidden="true" />
+                    <span>
+                      {isRegister
+                        ? 'Đang khởi tạo không gian sức khỏe...'
+                        : 'Đang xử lý...'}
+                    </span>
+                  </>
+                ) : isRegister ? (
+                  'Đăng ký và bắt đầu kiểm tra'
+                ) : (
+                  'Đăng nhập bằng Email'
+                )}
               </button>
             </form>
           </>

@@ -8,6 +8,7 @@ export const API_ENDPOINTS = {
   health: '/health',
   predict: '/predict',
   quickScreening: '/predict/quick-screening',
+  chat: '/api/chat',
   history: '/history',
   authRegister: '/auth/register',
   authLogin: '/auth/login',

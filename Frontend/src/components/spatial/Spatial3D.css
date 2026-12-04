@@ -125,10 +125,12 @@
 .bio-3d-stage {
   position: relative;
   width: 100%;
-  min-height: 290px;
+  min-height: 312px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 14px;
   perspective: 1100px;
 }
 
@@ -136,6 +138,7 @@
   width: 84px;
   height: 84px;
   min-height: 84px;
+  gap: 0;
   flex-shrink: 0;
 }
 
@@ -294,13 +297,13 @@
 }
 
 .bio-3d-chip--top {
-  top: 10px;
-  right: -10px;
+  top: 6px;
+  right: -8px;
 }
 
 .bio-3d-chip--bottom {
-  bottom: 12px;
-  left: -14px;
+  bottom: 14px;
+  left: -12px;
   animation-delay: -2.4s;
 }
 
@@ -318,23 +321,22 @@
 }
 
 .bio-3d-status-toggle {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
+  position: relative;
   z-index: 4;
   min-height: 40px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px;
+  padding: 7px 16px;
   border-radius: 999px;
   border: 1px solid #e2e8f0;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.96);
   box-shadow: var(--specular-top), var(--shadow-xs);
   color: var(--emerald-900);
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
   transition:
     background-color 180ms ease,
     border-color 180ms ease,

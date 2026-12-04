@@ -59,6 +59,7 @@ from .history_db import (
     upsert_google_user,
 )
 from .quick_screening import evaluate_quick_screening
+from .routers.chat import router as chat_router
 from .schemas import (
     AuthLoginInput,
     AuthRegisterInput,
@@ -167,6 +168,8 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
     max_age=600,
 )
+
+app.include_router(chat_router)
 
 
 def _build_deep_recommendations(predicted_group: str) -> list[str]:

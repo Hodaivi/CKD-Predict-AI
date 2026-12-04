@@ -1,5 +1,7 @@
 # CKD Predict AI – Báo cáo Final Acceptance Testing Frontend (Bước 7.3.6)
 
+> **Ghi chú lịch sử (Cập nhật 2026-12-04):** Đây là biên bản kiểm thử Acceptance gốc tại mốc **2026-11-29** (trước giai đoạn tái thiết kế Top Header `#0B3B32`, Biểu mẫu 1 trang 8/4, A4 Print, History SVG Trends, Auth UX, Floating Chatbot và hiển thị xác suất 1 chữ số thập phân). Hiện tại ở thư mục `Frontend/`, `oxlint src` đạt `0 warnings / 0 errors` (`42 files`) và `npm run build` (`tsc -b && vite build`) biên dịch thành công `51 modules`. Xem hiện trạng tại [PROJECT_CURRENT_STATUS.md](../PROJECT_CURRENT_STATUS.md).
+
 - **Ngày kiểm thử:** 2026-11-29
 - **Giai đoạn:** Trước tích hợp FastAPI Backend (Pre-API Integration)
 - **URL kiểm thử trực tiếp:** `http://localhost:5173/` (`127.0.0.1:5173`, Vite v8.4.0 dev server)

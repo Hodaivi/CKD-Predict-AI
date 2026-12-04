@@ -204,6 +204,33 @@ export interface HealthCheckResponse {
   model_version: string
 }
 
+export interface ChatHistoryTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface ChatClinicalContext {
+  risk_probability?: number
+  risk_level?: string
+  egfr?: number
+  stage?: string
+  inputs?: Partial<Record<CkdFieldName, string | number>>
+  red_flags?: string[]
+}
+
+export interface ChatRequestPayload {
+  message: string
+  history?: ChatHistoryTurn[]
+  clinical_context?: ChatClinicalContext | null
+}
+
+export interface ChatResponse {
+  reply: string
+  source: 'gemini' | 'openai' | 'fallback'
+  used_clinical_context: boolean
+  disclaimer: string
+}
+
 /**
  * Discriminated Union cho kết quả kiểm tra từng trường.
  * Khi valid === true, value luôn tồn tại; warning (nếu có) dùng để Wizard yêu cầu xác nhận.

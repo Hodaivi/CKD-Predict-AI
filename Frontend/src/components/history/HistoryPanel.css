@@ -408,3 +408,151 @@
     align-items: flex-start;
   }
 }
+
+/* Comparison Summary Cards & Dual Risk/eGFR Chart */
+.history-compare-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0fdfa 100%);
+  border: 1px solid #ccfbf1;
+}
+
+.history-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-compare-sub {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: var(--color-ink-secondary);
+}
+
+.history-delta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 780px) {
+  .history-delta-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.history-delta-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: var(--shadow-xs);
+}
+
+.history-delta-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+}
+
+.history-delta-current {
+  font-family: var(--font-metric);
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+}
+
+.history-delta-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.history-delta-prev {
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+}
+
+.history-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.history-delta-pill.is-improved {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.history-delta-pill.is-worsened {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.history-delta-pill.is-neutral {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.history-delta-pill.is-empty {
+  background-color: #f8fafc;
+  color: #64748b;
+}
+
+.history-dual-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-ink-secondary);
+}
+
+.history-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.history-legend-swatch {
+  width: 18px;
+  height: 3px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.history-legend-swatch.is-teal {
+  background-color: #0d9488;
+}
+
+.history-legend-swatch.is-sky {
+  background: repeating-linear-gradient(
+    90deg,
+    #0284c7 0 5px,
+    transparent 5px 8px
+  );
+}
+
+.history-egfr-point-label {
+  font-family: var(--font-metric);
+  font-size: 11px;
+  font-weight: 700;
+  fill: #0369a1;
+}

@@ -2,12 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { AssessmentWizard } from './components/AssessmentWizard.tsx'
 import { AuthModal } from './components/auth/AuthModal.tsx'
 import { FigmaIcon, type FigmaIconName } from './components/FigmaIcons.tsx'
+import { HealthChatbot } from './components/HealthChatbot.tsx'
 import { HistoryPanel } from './components/history/HistoryPanel.tsx'
 import { KidneyCareGuide } from './components/KidneyCareGuide.tsx'
 import { BioOrgan3DVisualizer } from './components/spatial/BioOrgan3DVisualizer.tsx'
 import { SpatialCard3D } from './components/spatial/SpatialCard3D.tsx'
 import { useAuth } from './context/authContextValue.ts'
+import { fetchHistory } from './services/ckdApi.ts'
+import type {
+  ChatClinicalContext,
+  CkdPredictPayload,
+  CkdPredictResponse,
+  HistoryRecord,
+} from './types/ckd.ts'
 import { getUserInitials } from './utils/authHelpers.ts'
+import { evaluateClinicalRedFlags } from './utils/clinicalRedFlags.ts'
 import './App.css'
 
 type AppView = 'home' | 'assessment' | 'history' | 'guide'
@@ -15,7 +24,6 @@ type AssessmentLaunchMode = 'quick' | 'deep'
 
 interface NavItem {
   label: string
-  shortLabel: string
   icon: FigmaIconName
   view: AppView
 }
@@ -23,28 +31,133 @@ interface NavItem {
 const CURRENT_YEAR = new Date().getFullYear()
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Tổng quan', shortLabel: 'Tổng quan', icon: 'grid', view: 'home' },
-  { label: 'Kiểm tra sức khỏe', shortLabel: 'Kiểm tra', icon: 'check', view: 'assessment' },
-  { label: 'Lịch sử theo dõi', shortLabel: 'Lịch sử', icon: 'chart', view: 'history' },
-  { label: 'Cẩm nang chăm sóc thận', shortLabel: 'Cẩm nang', icon: 'book', view: 'guide' },
+  { label: 'Tổng quan', icon: 'grid', view: 'home' },
+  { label: 'Kiểm tra sức khỏe', icon: 'check', view: 'assessment' },
+  { label: 'Lịch sử theo dõi', icon: 'chart', view: 'history' },
+  { label: 'Cẩm nang chăm sóc thận', icon: 'book', view: 'guide' },
 ] as const
 
 const AUTH_GATE_MESSAGE =
   'Vui lòng đăng nhập hoặc tạo tài khoản miễn phí để bắt đầu kiểm tra và lưu trữ hồ sơ sức khỏe của riêng bạn.'
 
+function getLatestRiskMeta(record: HistoryRecord): {
+  label: string
+  tone: 'low' | 'mid' | 'high'
+} {
+  if (record.predicted_group === 'ckd') {
+    return { label: 'Nguy cơ cao', tone: 'high' }
+  }
+  if (record.predicted_group === 'elevated') {
+    return { label: 'Nên đi khám sớm', tone: 'high' }
+  }
+  if (record.predicted_group === 'moderate') {
+    return { label: 'Cần theo dõi thêm', tone: 'mid' }
+  }
+  return { label: 'Nguy cơ thấp', tone: 'low' }
+}
+
+function buildContextFromHistoryRecord(
+  record: HistoryRecord | null
+): ChatClinicalContext | null {
+  if (!record) return null
+  const summary = record.summary ?? {}
+  const inputs: ChatClinicalContext['inputs'] = {}
+  const keys = ['age', 'bp', 'al', 'bgr', 'sc', 'hemo', 'htn', 'dm'] as const
+  for (const k of keys) {
+    const val = summary[k]
+    if (typeof val === 'number' || typeof val === 'string') {
+      inputs[k] = val
+    }
+  }
+
+  let redFlags: string[] = []
+  if (
+    typeof summary.age === 'number' &&
+    typeof summary.bp === 'number' &&
+    typeof summary.al === 'number' &&
+    typeof summary.bgr === 'number' &&
+    typeof summary.sc === 'number' &&
+    typeof summary.hemo === 'number' &&
+    (summary.htn === 'yes' || summary.htn === 'no') &&
+    (summary.dm === 'yes' || summary.dm === 'no')
+  ) {
+    const reconstructedPayload: CkdPredictPayload = {
+      age: summary.age,
+      bp: summary.bp,
+      al: summary.al as CkdPredictPayload['al'],
+      bgr: summary.bgr,
+      sc: summary.sc,
+      hemo: summary.hemo,
+      htn: summary.htn,
+      dm: summary.dm,
+    }
+    redFlags = evaluateClinicalRedFlags(reconstructedPayload).map(
+      (f) => `${f.title} (${f.measuredValue})`
+    )
+  }
+
+  return {
+    risk_probability: record.score,
+    risk_level: record.predicted_group,
+    egfr: typeof summary.egfr_value === 'number' ? summary.egfr_value : undefined,
+    stage: typeof summary.egfr_stage === 'string' ? summary.egfr_stage : undefined,
+    inputs: Object.keys(inputs).length > 0 ? inputs : undefined,
+    red_flags: redFlags.length > 0 ? redFlags : undefined,
+  }
+}
+
 function App() {
-  const { user, openAuthModal, logout } = useAuth()
+  const { user, token, openAuthModal, logout } = useAuth()
   const [view, setView] = useState<AppView>('home')
   const [wizardSessionKey, setWizardSessionKey] = useState(1)
   const [initialMode, setInitialMode] = useState<AssessmentLaunchMode>('deep')
   const [startAtQuestions, setStartAtQuestions] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [latestLiveContext, setLatestLiveContext] =
+    useState<ChatClinicalContext | null>(null)
+  const [latestHistory, setLatestHistory] = useState<{
+    token: string
+    record: HistoryRecord | null
+  } | null>(null)
   const userMenuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!userMenuOpen) return
+    if (!user || !token) return
+    if (view !== 'home' && latestHistory?.token === token) return
+    const controller = new AbortController()
+    fetchHistory({ authToken: token, signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setLatestHistory({
+            token,
+            record: data.records[0] ?? null,
+          })
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setLatestHistory({ token, record: null })
+        }
+      })
+    return () => {
+      controller.abort()
+    }
+  }, [user, token, view, latestHistory?.token])
+
+  const displayedLatestRecord =
+    user && token && latestHistory?.token === token ? latestHistory.record : null
+  const latestMeta = displayedLatestRecord
+    ? getLatestRiskMeta(displayedLatestRecord)
+    : null
+  const activeClinicalContext =
+    latestLiveContext ?? buildContextFromHistoryRecord(displayedLatestRecord)
+
+  useEffect(() => {
+    if (!userMenuOpen && !mobileNavOpen) return
     const handleClickOutside = (event: MouseEvent) => {
       if (
+        userMenuOpen &&
         userMenuRef.current &&
         !userMenuRef.current.contains(event.target as Node)
       ) {
@@ -54,6 +167,7 @@ function App() {
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setUserMenuOpen(false)
+        setMobileNavOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -62,11 +176,12 @@ function App() {
       document.removeEventListener('mousedown', handleClickOutside)
       document.removeEventListener('keydown', handleKey)
     }
-  }, [userMenuOpen])
+  }, [userMenuOpen, mobileNavOpen])
 
   const navigate = (nextView: AppView) => {
     setView(nextView)
     setUserMenuOpen(false)
+    setMobileNavOpen(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -75,6 +190,7 @@ function App() {
       action()
       return
     }
+    setMobileNavOpen(false)
     openAuthModal('login', AUTH_GATE_MESSAGE, action)
   }
 
@@ -96,15 +212,56 @@ function App() {
     })
   }
 
+  const handleNavSelect = (targetView: AppView) => {
+    if (targetView === 'assessment') {
+      setMobileNavOpen(false)
+      if (view !== 'assessment') {
+        startAssessment('deep', false)
+      }
+      return
+    }
+    if (targetView === 'history') {
+      handleOpenHistory()
+      return
+    }
+    navigate(targetView)
+  }
+
+  const handleAssessmentComplete = (
+    payload: CkdPredictPayload,
+    result: CkdPredictResponse
+  ) => {
+    const flags = evaluateClinicalRedFlags(payload).map(
+      (f) => `${f.title} (${f.measuredValue})`
+    )
+    setLatestLiveContext({
+      risk_probability: result.probability_model_ckd,
+      risk_level: result.predicted_group,
+      egfr: result.egfr_value ?? undefined,
+      stage: result.egfr_stage ?? undefined,
+      inputs: {
+        age: payload.age,
+        bp: payload.bp,
+        al: payload.al,
+        bgr: payload.bgr,
+        sc: payload.sc,
+        hemo: payload.hemo,
+        htn: payload.htn,
+        dm: payload.dm,
+      },
+      red_flags: flags.length > 0 ? flags : undefined,
+    })
+  }
+
   const handleLogout = async () => {
     setUserMenuOpen(false)
+    setMobileNavOpen(false)
+    setLatestLiveContext(null)
     if (view === 'assessment' || view === 'history') {
       navigate('home')
     }
     await logout()
   }
-
-  const activeNav = NAV_ITEMS.find((item) => item.view === view)
 
   return (
     <div className="figma-shell">
@@ -118,108 +275,56 @@ function App() {
         Chuyển đến nội dung chính
       </a>
 
-      {/* Floating Glass Sidebar (Desktop >= 1024px) */}
-      <aside className="figma-sidebar no-print" aria-label="Menu chính">
-        <a
-          href="#top"
-          onClick={(e) => {
-            e.preventDefault()
-            navigate('home')
-          }}
-          className="figma-brand-link"
-          aria-label="KidneyCare - Trang chủ"
-        >
-          <span className="figma-brand-mark" aria-hidden="true">
-            <FigmaIcon name="heart" size={22} />
-          </span>
-          <span className="figma-brand-wordmark" translate="no">
-            KidneyCare<span className="figma-brand-dot">.</span>
-          </span>
-        </a>
-
-        <div className="figma-sidebar-section-label">Không gian sức khỏe</div>
-
-        <nav className="figma-sidebar-nav" aria-label="Điều hướng ứng dụng">
-          {NAV_ITEMS.map((item) => {
-            const isActive = view === item.view
-            return (
-              <button
-                key={item.view}
-                type="button"
-                data-nav-view={item.view}
-                aria-current={isActive ? 'page' : undefined}
-                className={`figma-nav-btn ${isActive ? 'is-active' : ''}`}
-                onClick={() => {
-                  if (item.view === 'assessment') {
-                    if (view !== 'assessment') {
-                      startAssessment('deep', false)
-                    }
-                  } else if (item.view === 'history') {
-                    handleOpenHistory()
-                  } else {
-                    navigate(item.view)
-                  }
-                }}
-              >
-                <FigmaIcon name={item.icon} size={20} />
-                <span>{item.label}</span>
-                {isActive && <span className="figma-nav-dot" aria-hidden="true" />}
-              </button>
-            )
-          })}
-        </nav>
-
-        <div className="figma-sidebar-tip">
-          <span className="figma-sidebar-tip-icon" aria-hidden="true">
-            <FigmaIcon name="leaf" size={20} />
-          </span>
-          <p className="figma-sidebar-tip-title">Từng bước nhỏ. Khỏe mạnh hơn.</p>
-          <p className="figma-sidebar-tip-desc">
-            Hiểu rõ sức khỏe thận hôm nay sẽ giúp bạn an tâm và chủ động hơn cho ngày
-            mai.
-          </p>
-          <button
-            type="button"
-            className="figma-sidebar-tip-link"
-            onClick={() => navigate('guide')}
+      {/* Top Navigation Bar 3 phần cân đối */}
+      <header className="figma-topbar no-print">
+        <div className="figma-topbar-inner">
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault()
+              navigate('home')
+            }}
+            className="figma-brand-link"
+            aria-label="KidneyCare - Trang chủ"
           >
-            <span>Xem cẩm nang chăm sóc</span>
-            <FigmaIcon name="arrow" size={16} />
-          </button>
-        </div>
-
-        <div className="figma-sidebar-footer">
-          <FigmaIcon name="shield" size={16} />
-          {user ? (
-            <span className="figma-sidebar-user" title={user.email}>
-              Tài khoản: <strong>{user.full_name}</strong>
+            <span className="figma-brand-mark" aria-hidden="true">
+              <img
+                src="/logo-light.png"
+                alt=""
+                width={28}
+                height={28}
+                className="figma-brand-logo-img"
+              />
             </span>
-          ) : (
-            <button
-              type="button"
-              className="figma-sidebar-auth-link"
-              onClick={() => openAuthModal('login')}
-            >
-              Đăng nhập / Đăng ký
-            </button>
-          )}
-        </div>
-      </aside>
-
-      {/* Khu vực nội dung chính bên phải */}
-      <div className="figma-main-col">
-        <header className="figma-topbar no-print">
-          <div className="figma-topbar-title">
-            <span className="figma-topbar-mobile-brand" translate="no">
-              KidneyCare<span className="figma-brand-dot">.</span> /{' '}
+            <span className="figma-brand-wordmark" translate="no">
+              KidneyCare<span className="figma-brand-dot">.</span>
             </span>
-            <span>{activeNav?.label ?? 'Thông tin sức khỏe của bạn'}</span>
-          </div>
+          </a>
+
+          <nav className="figma-topnav" aria-label="Điều hướng ứng dụng">
+            {NAV_ITEMS.map((item) => {
+              const isActive = view === item.view
+              return (
+                <button
+                  key={item.view}
+                  type="button"
+                  data-nav-view={item.view}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`figma-topnav-btn ${isActive ? 'is-active' : ''}`}
+                  onClick={() => handleNavSelect(item.view)}
+                >
+                  <FigmaIcon name={item.icon} size={18} />
+                  <span>{item.label}</span>
+                  {isActive && <span className="figma-topnav-dot" aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </nav>
 
           <div className="figma-topbar-right">
             <span className="figma-topbar-status">
               <span className="figma-status-dot" aria-hidden="true" />
-              <span>Chăm sóc sớm giúp bạn an tâm hơn</span>
+              <span>Chăm sóc sớm</span>
             </span>
 
             {!user ? (
@@ -228,7 +333,10 @@ function App() {
                   id="topbar-auth-btn"
                   type="button"
                   className="btn btn-primary figma-auth-cta-btn"
-                  onClick={() => openAuthModal('login')}
+                  onClick={() => {
+                    setMobileNavOpen(false)
+                    openAuthModal('login')
+                  }}
                 >
                   Đăng nhập / Đăng ký
                 </button>
@@ -242,7 +350,10 @@ function App() {
                     aria-expanded={userMenuOpen}
                     aria-haspopup="menu"
                     className="figma-user-chip"
-                    onClick={() => setUserMenuOpen((prev) => !prev)}
+                    onClick={() => {
+                      setMobileNavOpen(false)
+                      setUserMenuOpen((prev) => !prev)
+                    }}
                   >
                     {user.avatar_url ? (
                       <img
@@ -295,16 +406,91 @@ function App() {
                 </div>
               </div>
             )}
+
+            <button
+              type="button"
+              className="figma-mobile-menu-btn"
+              aria-expanded={mobileNavOpen}
+              aria-controls="mobile-nav-drawer"
+              aria-label={mobileNavOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+              onClick={() => {
+                setUserMenuOpen(false)
+                setMobileNavOpen((prev) => !prev)
+              }}
+            >
+              <FigmaIcon name={mobileNavOpen ? 'close' : 'menu'} size={22} />
+            </button>
           </div>
-        </header>
+        </div>
+      </header>
+
+      {/* Ngăn kéo điều hướng trên Mobile / Tablet */}
+      {mobileNavOpen && (
+        <>
+          <div
+            className="figma-mobile-drawer-backdrop no-print"
+            aria-hidden="true"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <nav
+            id="mobile-nav-drawer"
+            className="figma-mobile-drawer no-print"
+            aria-label="Điều hướng trên di động"
+          >
+            {NAV_ITEMS.map((item) => {
+              const isActive = view === item.view
+              return (
+                <button
+                  key={item.view}
+                  type="button"
+                  data-mobile-nav-view={item.view}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`figma-mobile-drawer-btn ${isActive ? 'is-active' : ''}`}
+                  onClick={() => handleNavSelect(item.view)}
+                >
+                  <FigmaIcon name={item.icon} size={20} />
+                  <span>{item.label}</span>
+                  {isActive && <span className="figma-topnav-dot" aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </nav>
+        </>
+      )}
+
+      {/* Vùng nội dung chính căn giữa */}
+      <div className="figma-main-col">
 
         <main id="figma-main-content" className="figma-content">
           <div key={view} className="view-transition-enter">
             {view === 'home' && (
               <div className="figma-home-stack">
-                <div className="figma-top-kicker">
-                  <span className="figma-kicker-dot" aria-hidden="true" />
-                  <span>Ngày mai khỏe mạnh hơn bắt đầu từ hôm nay</span>
+                <div className="figma-home-topbar">
+                  <div className="figma-top-kicker">
+                    <span className="figma-kicker-dot" aria-hidden="true" />
+                    <span>Ngày mai khỏe mạnh hơn bắt đầu từ hôm nay</span>
+                  </div>
+
+                  {latestMeta && (
+                    <button
+                      type="button"
+                      className="figma-latest-pill"
+                      onClick={handleOpenHistory}
+                    >
+                      <span
+                        className={`figma-latest-dot figma-latest-dot--${latestMeta.tone}`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Kiểm tra gần nhất:{' '}
+                        <strong className="figma-latest-level">{latestMeta.label}</strong>
+                      </span>
+                      <span className="figma-latest-sep" aria-hidden="true">
+                        •
+                      </span>
+                      <span className="figma-latest-cta">Xem lịch sử →</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Asymmetric Editorial Hero + BioOrgan3DVisualizer */}
@@ -449,6 +635,30 @@ function App() {
                   </div>
                 </div>
 
+                {/* Thẻ gợi ý cẩm nang (chuyển từ đáy sidebar trước đây) */}
+                <div className="figma-home-tip-card">
+                  <div className="figma-home-tip-lead">
+                    <span className="figma-home-tip-icon" aria-hidden="true">
+                      <FigmaIcon name="leaf" size={20} />
+                    </span>
+                    <div>
+                      <h3 className="figma-home-tip-title">Từng bước nhỏ. Khỏe mạnh hơn.</h3>
+                      <p className="figma-home-tip-desc">
+                        Hiểu rõ sức khỏe thận hôm nay sẽ giúp bạn an tâm và chủ động hơn cho
+                        ngày mai.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="figma-home-tip-link"
+                    onClick={() => navigate('guide')}
+                  >
+                    <span>Xem cẩm nang chăm sóc</span>
+                    <FigmaIcon name="arrow" size={16} />
+                  </button>
+                </div>
+
                 {/* Hàng chân trang tin cậy */}
                 <div className="figma-trust-row">
                   <span className="figma-trust-item">
@@ -456,14 +666,10 @@ function App() {
                     <span>Riêng tư &amp; an toàn trên thiết bị</span>
                   </span>
                   <span className="figma-trust-sep" aria-hidden="true" />
-                  <button
-                    type="button"
-                    className="figma-trust-link"
-                    onClick={() => navigate('guide')}
-                  >
-                    <FigmaIcon name="book" size={16} />
-                    <span>Cẩm nang chăm sóc thận</span>
-                  </button>
+                  <span className="figma-trust-item">
+                    <FigmaIcon name="chart" size={16} />
+                    <span>Phân tích giải thích trực quan (XAI)</span>
+                  </span>
                   <span className="figma-trust-sep" aria-hidden="true" />
                   <span className="figma-trust-item">
                     <FigmaIcon name="heart" size={16} />
@@ -481,6 +687,7 @@ function App() {
                 startAtQuestions={startAtQuestions}
                 onExit={() => navigate('home')}
                 onOpenHistory={() => navigate('history')}
+                onAssessmentComplete={handleAssessmentComplete}
               />
             )}
 
@@ -502,51 +709,19 @@ function App() {
           <footer className="figma-footer no-print">
             <span>
               Thiết kế vì sự an tâm của bạn. Kết quả chỉ mang tính tham khảo, không thay thế
-              chẩn đoán hay lời khuyên của bác sĩ.
+              chẩn đoán hay lời khuyên của bác sĩ
             </span>
             <span className="figma-footer-dot" aria-hidden="true">
               {' '}
-              ·{' '}
+              •{' '}
             </span>
             <span>© {CURRENT_YEAR} KidneyCare</span>
           </footer>
         </main>
       </div>
 
-      {/* Bottom Spatial Glass Dock (Mobile / Tablet < 1024px) */}
-      <nav
-        className="figma-mobile-dock no-print"
-        aria-label="Điều hướng trên di động"
-      >
-        {NAV_ITEMS.map((item) => {
-          const isActive = view === item.view
-          return (
-            <button
-              key={item.view}
-              type="button"
-              data-mobile-nav-view={item.view}
-              aria-current={isActive ? 'page' : undefined}
-              className={`figma-mobile-dock-btn ${isActive ? 'is-active' : ''}`}
-              onClick={() => {
-                if (item.view === 'assessment') {
-                  if (view !== 'assessment') {
-                    startAssessment('deep', false)
-                  }
-                } else if (item.view === 'history') {
-                  handleOpenHistory()
-                } else {
-                  navigate(item.view)
-                }
-              }}
-            >
-              <FigmaIcon name={item.icon} size={20} />
-              <span>{item.shortLabel}</span>
-            </button>
-          )
-        })}
-      </nav>
-
-      <AuthModal />
+      <AuthModal onNavigateHome={() => navigate('home')} />
+      <HealthChatbot clinicalContext={activeClinicalContext} />
     </div>
   )
 }

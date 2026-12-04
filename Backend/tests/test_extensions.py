@@ -158,3 +158,62 @@ def test_opt_in_history_sqlite_crud(tmp_path, monkeypatch):
         assert del_all.status_code == 200
         assert del_all.json()["deleted_count"] == 1
         assert client.get("/history", headers=headers).json()["count"] == 0
+
+
+def test_calibrated_probabilities_avoid_zero_and_hundred():
+    with TestClient(app) as client:
+        # Ca trung bình-nặng: không chạm trần cứng 1.0
+        res_mid = client.post(
+            "/predict",
+            json={
+                "age": 54,
+                "htn": "yes",
+                "dm": "no",
+                "bp": 88,
+                "sc": 1.45,
+                "al": 1,
+                "bgr": 138,
+                "hemo": 11.6,
+                "gender": "female",
+            },
+        )
+        assert res_mid.status_code == 200
+        p_mid = res_mid.json()["probability_model_ckd"]
+        assert 0.50 < p_mid <= 0.985
+
+        # Ca cực đoan vẫn kẹp tại <= 0.985
+        res_extreme = client.post(
+            "/predict",
+            json={
+                "age": 72,
+                "htn": "yes",
+                "dm": "yes",
+                "bp": 120,
+                "sc": 6.5,
+                "al": 5,
+                "bgr": 320,
+                "hemo": 7.5,
+            },
+        )
+        assert res_extreme.status_code == 200
+        p_ext = res_extreme.json()["probability_model_ckd"]
+        assert 0.90 <= p_ext <= 0.985
+
+        # Ca khỏe mạnh: kẹp >= 0.015 và nằm vùng rất thấp hợp lý
+        res_healthy = client.post(
+            "/predict",
+            json={
+                "age": 32,
+                "htn": "no",
+                "dm": "no",
+                "bp": 75,
+                "sc": 0.9,
+                "al": 0,
+                "bgr": 95,
+                "hemo": 14.8,
+                "gender": "male",
+            },
+        )
+        assert res_healthy.status_code == 200
+        p_healthy = res_healthy.json()["probability_model_ckd"]
+        assert 0.015 <= p_healthy <= 0.15

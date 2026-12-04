@@ -1,5 +1,7 @@
 # CKD Predict AI – Báo cáo kiểm thử tích hợp API (Bước 7.4)
 
+> **Ghi chú lịch sử (Cập nhật 2026-12-04):** Đây là biên bản kiểm thử mốc **Bước 7.4 (2026-11-29)**. Kể từ đó, hệ thống đã được nâng cấp tại `d:\CKD_Predict_AI` với bộ kiểm thử Backend mở rộng (`pytest`: **31/31 PASS** gồm `test_api.py`, `test_auth.py`, `test_chat.py`, `test_dual_db_and_cors.py`, `test_egfr_and_reset.py`, `test_extensions.py`, `test_manifest.py`, `test_real_model.py`), bổ sung eGFR, XAI Saabas, xác thực JWT/Google/SMTP, lịch sử `/history`, chatbot `/api/chat`, và hiệu chỉnh xác suất kẹp biên `[0.015, 0.985]`. Xem hiện trạng tại [PROJECT_CURRENT_STATUS.md](../PROJECT_CURRENT_STATUS.md).
+
 - **Ngày thực hiện:** 2026-11-29
 - **Phạm vi:** Tích hợp giữa React Frontend (`http://localhost:5173`) và FastAPI Backend (`http://127.0.0.1:8000`) qua `src/config/api.ts`, `src/services/apiClient.ts`, `src/services/ckdApi.ts`, `src/utils/wizardState.ts`, `AssessmentReview.tsx` và `AssessmentWizard.tsx`.
 

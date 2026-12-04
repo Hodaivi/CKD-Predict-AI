@@ -16,6 +16,8 @@ BASE = Path(__file__).resolve().parent
 MODEL_DIR = BASE / "model"
 FEATURES = ["age", "htn", "dm", "bp", "sc", "al", "bgr", "hemo"]
 THRESHOLD = 0.35
+PROB_CLIP_MIN = 0.015
+PROB_CLIP_MAX = 0.985
 
 FEATURE_META_VI = {
     "age": ("Tuổi", "năm"),
@@ -107,18 +109,27 @@ class Predictor:
         prob = float(proba[0, classes.index(1)])
         if not 0 <= prob <= 1:
             raise ModelLoadError("Model returned invalid probability")
-        return prob
+        return float(np.clip(prob, PROB_CLIP_MIN, PROB_CLIP_MAX))
 
     def explain(self, values: dict, top_k: int = 5) -> dict:
         """
-        Compute exact local tree-path contributions (Saabas attribution)
-        across all RandomForest trees without modifying the frozen pipeline.
+        Compute local tree-path contributions (Saabas attribution) across underlying
+        RandomForest trees, aligned monotonically to the calibrated & clamped score.
         """
         frame = pd.DataFrame([{k: values[k] for k in FEATURES}], columns=FEATURES)
         preprocessor = self.pipeline.named_steps.get("preprocessor")
         clf = self.pipeline.named_steps.get("model")
 
-        if preprocessor is None or clf is None or not hasattr(clf, "estimators_"):
+        if preprocessor is None or clf is None:
+            return {"method": "unavailable", "base_value": None, "all_contributions": {}, "top_factors": []}
+
+        if hasattr(clf, "calibrated_classifiers_"):
+            rf_models = [cc.estimator for cc in clf.calibrated_classifiers_]
+            calibrators = [cc.calibrators[0] for cc in clf.calibrated_classifiers_]
+        elif hasattr(clf, "estimators_"):
+            rf_models = [clf]
+            calibrators = []
+        else:
             return {"method": "unavailable", "base_value": None, "all_contributions": {}, "top_factors": []}
 
         transformed = preprocessor.transform(frame)
@@ -133,25 +144,41 @@ class Predictor:
 
         n_transformed = transformed.shape[1]
         contrib = np.zeros(n_transformed, dtype=float)
-        base_value = 0.0
-        n_trees = len(clf.estimators_)
+        raw_base = 0.0
+        total_trees = 0
 
-        for est in clf.estimators_:
-            tree = est.tree_
-            node_indices = est.decision_path(transformed).indices
-            vals = tree.value[:, 0, :]
-            totals = np.maximum(vals.sum(axis=1), 1e-12)
-            probs = vals[:, ckd_idx] / totals
-            base_value += float(probs[node_indices[0]])
-            for step_idx in range(len(node_indices) - 1):
-                parent_node = node_indices[step_idx]
-                child_node = node_indices[step_idx + 1]
-                feat_idx = int(tree.feature[parent_node])
-                if feat_idx >= 0:
-                    contrib[feat_idx] += float(probs[child_node] - probs[parent_node])
+        for rf in rf_models:
+            for est in rf.estimators_:
+                tree = est.tree_
+                node_indices = est.decision_path(transformed).indices
+                vals = tree.value[:, 0, :]
+                totals = np.maximum(vals.sum(axis=1), 1e-12)
+                probs = vals[:, ckd_idx] / totals
+                raw_base += float(probs[node_indices[0]])
+                for step_idx in range(len(node_indices) - 1):
+                    parent_node = node_indices[step_idx]
+                    child_node = node_indices[step_idx + 1]
+                    feat_idx = int(tree.feature[parent_node])
+                    if feat_idx >= 0:
+                        contrib[feat_idx] += float(probs[child_node] - probs[parent_node])
+                total_trees += 1
 
-        base_value /= n_trees
-        contrib /= n_trees
+        raw_base /= max(total_trees, 1)
+        contrib /= max(total_trees, 1)
+        raw_prob = raw_base + float(contrib.sum())
+        target_prob = self.score(values)
+
+        if calibrators:
+            cal_base = float(np.mean([cal.predict([raw_base])[0] for cal in calibrators]))
+            cal_base = float(np.clip(cal_base, PROB_CLIP_MIN, PROB_CLIP_MAX))
+        else:
+            cal_base = raw_base
+
+        delta_raw = raw_prob - raw_base
+        delta_target = target_prob - cal_base
+        if abs(delta_raw) > 1e-9:
+            contrib = contrib * (delta_target / delta_raw)
+        base_value = cal_base
 
         aggregated = {feat: 0.0 for feat in FEATURES}
         for out_name, col_contrib in zip(feat_names, contrib):

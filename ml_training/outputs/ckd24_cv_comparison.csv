@@ -1,4 +1,4 @@
 ﻿model,cv_accuracy,cv_precision,cv_recall,cv_f1,cv_roc_auc,cv_f1_std,elapsed_s,best_params
 LogisticRegression,0.99375,0.9904761904761905,1.0,0.9951219512195122,1.0,0.009756097560975618,0.88,"{""model__C"": 10.0, ""model__class_weight"": null}"
-RandomForest,0.99375,0.9902439024390244,1.0,0.9950617283950617,0.999375,0.006048122821686886,7.77,"{""model__max_depth"": null, ""model__min_samples_leaf"": 1, ""model__n_estimators"": 150}"
-XGBoost,0.984375,0.9804878048780488,0.9949999999999999,0.9876543209876543,0.99875,0.013524013765559678,3.42,"{""model__learning_rate"": 0.05, ""model__max_depth"": 4, ""model__n_estimators"": 100}"
+RandomForest,0.99375,0.9902439024390244,1.0,0.9950617283950617,0.999375,0.006048122821686886,8.14,"{""model__max_depth"": null, ""model__min_samples_leaf"": 1, ""model__n_estimators"": 150}"
+XGBoost,0.984375,0.9804878048780488,0.9949999999999999,0.9876543209876543,0.99875,0.013524013765559678,3.47,"{""model__learning_rate"": 0.05, ""model__max_depth"": 4, ""model__n_estimators"": 100}"

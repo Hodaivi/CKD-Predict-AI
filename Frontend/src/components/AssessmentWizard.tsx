@@ -1,40 +1,44 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ASSESSMENT_FIELD_MAP,
   CKD_FEATURE_ORDER,
+  INITIAL_CKD_FORM_VALUES,
   SAMPLE_PRESETS,
 } from '../config/assessmentFields.ts'
-import { INDICATOR_GUIDES } from '../config/indicatorGuides.ts'
 import { ApiError } from '../services/apiClient.ts'
 import { predictCkd } from '../services/ckdApi.ts'
-import type { BiologicalSex, CkdFieldName, CkdPredictPayload } from '../types/ckd.ts'
+import type {
+  BiologicalSex,
+  CkdFieldName,
+  CkdFormValues,
+  CkdPredictPayload,
+  CkdPredictResponse,
+  CkdValidationErrors,
+} from '../types/ckd.ts'
 import { prefersReducedMotion } from '../utils/useCountUp.ts'
 import {
-  assessmentWizardReducer,
-  countCompletedFields,
-  createInitialWizardState,
-  getReviewPreparationOutcome,
-  getStepValidationOutcome,
-  hasWizardInput,
-  TOTAL_WIZARD_QUESTIONS,
-  WIZARD_STEP_INTRO,
-  WIZARD_STEP_RESULT,
-  WIZARD_STEP_REVIEW,
-} from '../utils/wizardState.ts'
-import { AssessmentProgress } from './AssessmentProgress.tsx'
+  normalizeAndValidateForm,
+  validateField,
+} from '../utils/validation.ts'
 import './AssessmentWizard.css'
-import { AlbuminField } from './assessment/AlbuminField.tsx'
-import { AssessmentReview } from './assessment/AssessmentReview.tsx'
-import { NumberField } from './assessment/NumberField.tsx'
 import { QuickScreeningFlow } from './assessment/QuickScreeningFlow.tsx'
-import { YesNoField } from './assessment/YesNoField.tsx'
 import { ExitConfirmDialog } from './ExitConfirmDialog.tsx'
-import { ArrowRightIcon, HeartPulseIcon } from './Icons.tsx'
+import {
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CloseIcon,
+  HeartPulseIcon,
+  ShieldCheckIcon,
+} from './Icons.tsx'
 import { AssessmentResult } from './results/AssessmentResult.tsx'
 
 interface AssessmentWizardProps {
   onExit: () => void
   onOpenHistory?: () => void
+  onAssessmentComplete?: (
+    payload: CkdPredictPayload,
+    result: CkdPredictResponse
+  ) => void
   initialMode?: 'deep' | 'quick'
   startAtQuestions?: boolean
   embedded?: boolean
@@ -43,54 +47,176 @@ interface AssessmentWizardProps {
 type ConfirmDialogMode = 'exit' | 'restart' | null
 type AssessmentMode = 'deep' | 'quick'
 
+interface ClinicalMeta {
+  shortCode: string
+  displayLabel: string
+  unitBadge: string
+  summaryUnit: string
+  referenceHint: string
+  placeholder: string
+  isOutOfRange: (raw: string) => boolean
+}
+
+const CLINICAL_FIELD_META: Record<CkdFieldName, ClinicalMeta> = {
+  age: {
+    shortCode: 'AGE',
+    displayLabel: 'Tuổi',
+    unitBadge: 'tuổi',
+    summaryUnit: 'tuổi',
+    referenceHint: 'Phạm vi hợp lệ: 1 – 110 tuổi',
+    placeholder: 'VD: 52',
+    isOutOfRange: () => false,
+  },
+  bp: {
+    shortCode: 'BP',
+    displayLabel: 'Huyết áp tâm trương',
+    unitBadge: 'mmHg',
+    summaryUnit: 'mmHg',
+    referenceHint: 'Bình thường: 60 – 80 mmHg',
+    placeholder: 'VD: 80',
+    isOutOfRange: (raw) => {
+      const res = validateField('bp', raw)
+      if (!res.valid || typeof res.value !== 'number') return false
+      return res.value < 60 || res.value > 80
+    },
+  },
+  htn: {
+    shortCode: 'HTN',
+    displayLabel: 'Tăng huyết áp',
+    unitBadge: '',
+    summaryUnit: '',
+    referenceHint: 'Tiền sử được bác sĩ chẩn đoán hoặc đang uống thuốc hạ áp',
+    placeholder: '',
+    isOutOfRange: (raw) => raw === 'yes',
+  },
+  dm: {
+    shortCode: 'DM',
+    displayLabel: 'Đái tháo đường',
+    unitBadge: '',
+    summaryUnit: '',
+    referenceHint: 'Tiền sử tiểu đường hoặc rối loạn đường huyết',
+    placeholder: '',
+    isOutOfRange: (raw) => raw === 'yes',
+  },
+  sc: {
+    shortCode: 'SC',
+    displayLabel: 'Creatinine huyết thanh',
+    unitBadge: 'mg/dL',
+    summaryUnit: 'mg/dL',
+    referenceHint: 'Bình thường: 0,6 – 1,2 mg/dL',
+    placeholder: 'VD: 1.0',
+    isOutOfRange: (raw) => {
+      const res = validateField('sc', raw)
+      if (!res.valid || typeof res.value !== 'number') return false
+      return res.value < 0.6 || res.value > 1.2
+    },
+  },
+  al: {
+    shortCode: 'AL',
+    displayLabel: 'Albumin niệu',
+    unitBadge: 'mức 0–5',
+    summaryUnit: '',
+    referenceHint: 'Bình thường: Mức 0 (Âm tính)',
+    placeholder: '',
+    isOutOfRange: (raw) => {
+      const res = validateField('al', raw)
+      if (!res.valid || typeof res.value !== 'number') return false
+      return res.value > 0
+    },
+  },
+  bgr: {
+    shortCode: 'BGR',
+    displayLabel: 'Đường huyết ngẫu nhiên',
+    unitBadge: 'mg/dL',
+    summaryUnit: 'mg/dL',
+    referenceHint: 'Bình thường: 70 – 140 mg/dL',
+    placeholder: 'VD: 110',
+    isOutOfRange: (raw) => {
+      const res = validateField('bgr', raw)
+      if (!res.valid || typeof res.value !== 'number') return false
+      return res.value < 70 || res.value > 140
+    },
+  },
+  hemo: {
+    shortCode: 'HEMO',
+    displayLabel: 'Huyết sắc tố Hemoglobin',
+    unitBadge: 'g/dL',
+    summaryUnit: 'g/dL',
+    referenceHint: 'Bình thường: 12,0 – 17,5 g/dL',
+    placeholder: 'VD: 13.8',
+    isOutOfRange: (raw) => {
+      const res = validateField('hemo', raw)
+      if (!res.valid || typeof res.value !== 'number') return false
+      return res.value < 12.0 || res.value > 17.5
+    },
+  },
+}
+
+const SUMMARY_DISPLAY_ORDER: readonly CkdFieldName[] = [
+  'age',
+  'bp',
+  'htn',
+  'dm',
+  'sc',
+  'al',
+  'bgr',
+  'hemo',
+] as const
+
+const ALBUMIN_LEVELS = [
+  { value: '0', title: 'Mức 0', sub: 'Âm tính' },
+  { value: '1', title: 'Mức 1', sub: 'Vết / nhẹ' },
+  { value: '2', title: 'Mức 2', sub: 'Trung bình' },
+  { value: '3', title: 'Mức 3', sub: 'Rõ' },
+  { value: '4', title: 'Mức 4', sub: 'Cao' },
+  { value: '5', title: 'Mức 5', sub: 'Rất cao' },
+] as const
+
+function formatSummaryDisplayValue(field: CkdFieldName, raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed === '') return '—'
+  if (field === 'htn' || field === 'dm') {
+    return trimmed === 'yes' ? 'Có' : 'Không'
+  }
+  if (field === 'al') {
+    return `Mức ${trimmed}`
+  }
+  const unit = CLINICAL_FIELD_META[field].summaryUnit
+  const viNum = trimmed.replace('.', ',')
+  return unit ? `${viNum} ${unit}` : viNum
+}
+
 export function AssessmentWizard({
   onExit,
   onOpenHistory,
+  onAssessmentComplete,
   initialMode = 'deep',
-  startAtQuestions = false,
   embedded = false,
 }: AssessmentWizardProps) {
-  const [state, dispatch] = useReducer(
-    assessmentWizardReducer,
-    undefined,
-    () =>
-      startAtQuestions && initialMode === 'deep'
-        ? { ...createInitialWizardState(), currentStep: 0 }
-        : createInitialWizardState()
-  )
-  const [confirmDialogMode, setConfirmDialogMode] =
-    useState<ConfirmDialogMode>(null)
   const [assessmentMode, setAssessmentMode] =
     useState<AssessmentMode>(initialMode)
+  const [formValues, setFormValues] = useState<CkdFormValues>(
+    INITIAL_CKD_FORM_VALUES
+  )
   const [gender, setGender] = useState<BiologicalSex | ''>('')
-  const [genderError, setGenderError] = useState<string | null>(null)
-  const [stepDirection, setStepDirection] = useState<'forward' | 'backward'>('forward')
+  const [touched, setTouched] = useState<Partial<Record<CkdFieldName, boolean>>>(
+    {}
+  )
+  const [submittedAttempted, setSubmittedAttempted] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [apiError, setApiError] = useState<string | null>(null)
+  const [submittedPayload, setSubmittedPayload] =
+    useState<CkdPredictPayload | null>(null)
+  const [predictionResult, setPredictionResult] =
+    useState<CkdPredictResponse | null>(null)
+  const [confirmDialogMode, setConfirmDialogMode] =
+    useState<ConfirmDialogMode>(null)
+  const [summaryInView, setSummaryInView] = useState(false)
 
-  const stepHeadingRef = useRef<HTMLHeadingElement>(null)
+  const resultHeadingRef = useRef<HTMLHeadingElement>(null)
   const dialogTriggerRef = useRef<HTMLElement | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
-  const nextRequestIdRef = useRef(1)
-
-  const {
-    currentStep,
-    formValues,
-    errors,
-    uciErrors,
-    warningConfirmErrors,
-    warnings,
-    confirmedWarnings,
-    uciConfirmed,
-    unknownFields,
-    editingFromReview,
-    lastEditedField,
-    finalConfirmed,
-    finalConfirmError,
-    isSubmitting,
-    apiError,
-    apiNotice,
-    submittedPayload,
-    predictionResult,
-  } = state
+  const summaryCardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     return () => {
@@ -99,47 +225,56 @@ export function AssessmentWizard({
   }, [])
 
   useEffect(() => {
-    if (currentStep === WIZARD_STEP_REVIEW && lastEditedField) {
-      const editedField = lastEditedField
-      dispatch({ type: 'CLEAR_LAST_EDITED_FIELD' })
-      requestAnimationFrame(() => {
-        const editBtn = document.getElementById(`edit-btn-${editedField}`)
-        if (editBtn) {
-          editBtn.scrollIntoView({ block: 'center', behavior: 'auto' })
-          editBtn.focus()
-        } else {
-          window.scrollTo({ top: 0, behavior: 'auto' })
-          stepHeadingRef.current?.focus()
-        }
-      })
+    if (predictionResult) {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+      resultHeadingRef.current?.focus()
+    }
+  }, [predictionResult])
+
+  useEffect(() => {
+    if (
+      assessmentMode !== 'deep' ||
+      Boolean(predictionResult && submittedPayload) ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
       return
     }
+    const target = summaryCardRef.current
+    if (!target) return
 
-    window.scrollTo({ top: 0, behavior: 'auto' })
-    stepHeadingRef.current?.focus()
-  }, [currentStep, lastEditedField])
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setSummaryInView(entry.isIntersecting)
+      },
+      { threshold: 0.12 }
+    )
+    observer.observe(target)
+    return () => {
+      observer.disconnect()
+      setSummaryInView(false)
+    }
+  }, [assessmentMode, predictionResult, submittedPayload])
 
-  const hasAnyInput = hasWizardInput(state) || gender !== ''
+  const fieldErrors: CkdValidationErrors = useMemo(() => {
+    const next: CkdValidationErrors = {}
+    for (const field of CKD_FEATURE_ORDER) {
+      if (!submittedAttempted && !touched[field]) continue
+      const res = validateField(field, formValues[field])
+      if (!res.valid) {
+        next[field] = res.error
+      }
+    }
+    return next
+  }, [formValues, touched, submittedAttempted])
 
   const completedCount = useMemo(
     () =>
-      countCompletedFields({
-        formValues,
-        unknownFields,
-        confirmedWarnings,
-        uciConfirmed,
-      }),
-    [formValues, unknownFields, confirmedWarnings, uciConfirmed]
+      CKD_FEATURE_ORDER.filter((field) => formValues[field].trim() !== '')
+        .length,
+    [formValues]
   )
 
-  const currentFieldName: CkdFieldName | null =
-    currentStep >= 0 && currentStep < TOTAL_WIZARD_QUESTIONS
-      ? CKD_FEATURE_ORDER[currentStep]
-      : null
-
-  const currentField = currentFieldName
-    ? ASSESSMENT_FIELD_MAP[currentFieldName]
-    : null
+  const hasAnyInput = completedCount > 0 || gender !== ''
 
   const abortInFlightRequest = () => {
     if (abortControllerRef.current) {
@@ -148,8 +283,37 @@ export function AssessmentWizard({
     }
   }
 
+  const updateFieldValue = (field: CkdFieldName, value: string) => {
+    setFormValues((prev) => ({ ...prev, [field]: value }))
+    setApiError(null)
+  }
+
+  const markFieldTouched = (field: CkdFieldName) => {
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }))
+  }
+
+  const applyPreset = (presetId: 'healthy' | 'high_risk') => {
+    const preset = SAMPLE_PRESETS.find((item) => item.id === presetId)
+    if (!preset) return
+    abortInFlightRequest()
+    setFormValues({ ...preset.values })
+    setGender(presetId === 'healthy' ? 'female' : 'male')
+    setTouched({})
+    setSubmittedAttempted(false)
+    setApiError(null)
+  }
+
+  const clearAllInputs = () => {
+    abortInFlightRequest()
+    setFormValues(INITIAL_CKD_FORM_VALUES)
+    setGender('')
+    setTouched({})
+    setSubmittedAttempted(false)
+    setApiError(null)
+  }
+
   const handleRequestExit = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (!hasAnyInput && !isSubmitting) {
+    if (!hasAnyInput && !isSubmitting && !predictionResult) {
       onExit()
       return
     }
@@ -173,55 +337,47 @@ export function AssessmentWizard({
     const mode = confirmDialogMode
     abortInFlightRequest()
     setConfirmDialogMode(null)
+    setIsSubmitting(false)
+    setPredictionResult(null)
+    setSubmittedPayload(null)
+    setApiError(null)
+    setTouched({})
+    setSubmittedAttempted(false)
+    setFormValues(INITIAL_CKD_FORM_VALUES)
     setGender('')
-    setGenderError(null)
 
-    if (mode === 'restart') {
-      setStepDirection('backward')
-      dispatch({ type: 'RESTART_ASSESSMENT' })
-      return
-    }
-
-    dispatch({ type: 'RESET_ALL' })
-    onExit()
-  }
-
-  const handleNextOrSaveQuestion = () => {
-    const outcome = getStepValidationOutcome(state)
-    if (currentFieldName === 'age' && !gender) {
-      setGenderError(
-        'Vui lòng chọn giới tính sinh học (Nam hoặc Nữ) để hệ thống tính chỉ số lọc cầu thận (eGFR).'
-      )
-      if (!outcome.ok) {
-        dispatch({ type: 'VALIDATE_AND_ADVANCE_STEP' })
-      }
-      return
-    }
-    setStepDirection('forward')
-    dispatch({ type: 'VALIDATE_AND_ADVANCE_STEP' })
-    if (!outcome.ok) {
-      if (outcome.focusTarget === 'warning_confirm') {
-        document.getElementById(`confirm-warning-${outcome.fieldName}`)?.focus()
-      } else if (outcome.focusTarget === 'uci_confirm') {
-        document.getElementById(`confirm-uci-${outcome.fieldName}`)?.focus()
-      }
+    if (mode === 'exit') {
+      onExit()
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     }
   }
 
   const handleCancelSubmit = () => {
     abortInFlightRequest()
-    dispatch({ type: 'SUBMIT_CANCEL' })
+    setIsSubmitting(false)
   }
 
-  const handleConfirmAndSubmit = async () => {
+  const handleAnalyzeSubmit = async (
+    event?: React.FormEvent<HTMLFormElement>
+  ) => {
+    event?.preventDefault()
     if (isSubmitting) return
 
-    const prep = getReviewPreparationOutcome(state)
-    dispatch({ type: 'VALIDATE_AND_PREPARE_REVIEW' })
+    setSubmittedAttempted(true)
+    setApiError(null)
 
-    if (!prep.ok) {
-      if (prep.finalConfirmError) {
-        document.getElementById('confirm-final-review')?.focus()
+    const validation = normalizeAndValidateForm(formValues)
+    if (!validation.valid) {
+      const firstInvalid = SUMMARY_DISPLAY_ORDER.find(
+        (field) => validation.errors[field]
+      )
+      if (firstInvalid) {
+        const target =
+          document.getElementById(`clinical-input-${firstInvalid}`) ??
+          document.getElementById(`clinical-field-${firstInvalid}`)
+        target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        target?.focus()
       }
       return
     }
@@ -229,18 +385,11 @@ export function AssessmentWizard({
     abortInFlightRequest()
     const controller = new AbortController()
     abortControllerRef.current = controller
-    const requestId = nextRequestIdRef.current
-    nextRequestIdRef.current += 1
-
-    dispatch({
-      type: 'SUBMIT_START',
-      requestId,
-      payload: prep.payload,
-    })
+    setIsSubmitting(true)
 
     const apiPayload: CkdPredictPayload = gender
-      ? { ...prep.payload, gender }
-      : prep.payload
+      ? { ...validation.payload, gender }
+      : validation.payload
     const startedAt = Date.now()
 
     try {
@@ -248,7 +397,7 @@ export function AssessmentWizard({
         signal: controller.signal,
       })
 
-      const minTransitionMs = prefersReducedMotion() ? 0 : 700
+      const minTransitionMs = prefersReducedMotion() ? 0 : 450
       const remainingMs = minTransitionMs - (Date.now() - startedAt)
       if (remainingMs > 0 && !controller.signal.aborted) {
         await new Promise<void>((resolve) => {
@@ -264,16 +413,11 @@ export function AssessmentWizard({
         })
       }
 
-      if (controller.signal.aborted) {
-        return
-      }
+      if (controller.signal.aborted) return
 
-      dispatch({
-        type: 'SUBMIT_SUCCESS',
-        requestId,
-        payload: prep.payload,
-        result,
-      })
+      setSubmittedPayload(validation.payload)
+      setPredictionResult(result)
+      onAssessmentComplete?.(validation.payload, result)
     } catch (err) {
       if (
         controller.signal.aborted ||
@@ -281,86 +425,180 @@ export function AssessmentWizard({
       ) {
         return
       }
-      const message =
+      setApiError(
         err instanceof ApiError
           ? err.userMessage
           : 'Không thể hoàn tất việc phân tích lúc này. Vui lòng thử lại sau ít phút.'
-      dispatch({
-        type: 'SUBMIT_ERROR',
-        requestId,
-        message,
-      })
+      )
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null
       }
+      if (!controller.signal.aborted) {
+        setIsSubmitting(false)
+      }
     }
   }
 
+  const renderNumberInput = (field: Exclude<CkdFieldName, 'htn' | 'dm' | 'al'>) => {
+    const cfg = ASSESSMENT_FIELD_MAP[field]
+    const meta = CLINICAL_FIELD_META[field]
+    const errorMsg = fieldErrors[field]
+    const inputId = `clinical-input-${field}`
+
+    return (
+      <div id={`clinical-field-${field}`} className="clinical-field">
+        <label htmlFor={inputId} className="clinical-field-label">
+          <span>{meta.displayLabel}</span>
+          <span className="clinical-field-code">{meta.shortCode}</span>
+        </label>
+
+        <div
+          className={`clinical-input-wrap ${errorMsg ? 'has-error' : ''}`}
+        >
+          <input
+            id={inputId}
+            type="text"
+            inputMode={cfg.inputMode ?? 'decimal'}
+            autoComplete="off"
+            placeholder={meta.placeholder}
+            value={formValues[field]}
+            aria-invalid={Boolean(errorMsg)}
+            aria-describedby={
+              errorMsg
+                ? `${inputId}-error`
+                : `${inputId}-ref`
+            }
+            disabled={isSubmitting}
+            onChange={(e) => updateFieldValue(field, e.target.value)}
+            onBlur={() => markFieldTouched(field)}
+            className="clinical-input"
+          />
+          <span className="clinical-input-unit" aria-hidden="true">
+            {meta.unitBadge}
+          </span>
+        </div>
+
+        <p id={`${inputId}-ref`} className="clinical-ref-hint">
+          {meta.referenceHint}
+        </p>
+
+        {errorMsg && (
+          <p id={`${inputId}-error`} className="clinical-field-error" role="alert">
+            {errorMsg}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  const renderYesNoToggle = (field: 'htn' | 'dm') => {
+    const meta = CLINICAL_FIELD_META[field]
+    const errorMsg = fieldErrors[field]
+    const val = formValues[field]
+
+    return (
+      <div
+        id={`clinical-field-${field}`}
+        className="clinical-field"
+        role="group"
+        aria-labelledby={`clinical-label-${field}`}
+      >
+        <div id={`clinical-label-${field}`} className="clinical-field-label">
+          <span>{meta.displayLabel}</span>
+          <span className="clinical-field-code">{meta.shortCode}</span>
+        </div>
+
+        <div className={`clinical-toggle-group ${errorMsg ? 'has-error' : ''}`}>
+          <button
+            id={`clinical-input-${field}`}
+            type="button"
+            disabled={isSubmitting}
+            aria-pressed={val === 'no'}
+            className={`clinical-toggle-btn ${val === 'no' ? 'is-selected' : ''}`}
+            onClick={() => {
+              markFieldTouched(field)
+              updateFieldValue(field, 'no')
+            }}
+          >
+            Không
+          </button>
+          <button
+            type="button"
+            disabled={isSubmitting}
+            aria-pressed={val === 'yes'}
+            className={`clinical-toggle-btn ${
+              val === 'yes' ? 'is-selected is-selected-warn' : ''
+            }`}
+            onClick={() => {
+              markFieldTouched(field)
+              updateFieldValue(field, 'yes')
+            }}
+          >
+            Có
+          </button>
+        </div>
+
+        <p className="clinical-ref-hint">{meta.referenceHint}</p>
+
+        {errorMsg && (
+          <p className="clinical-field-error" role="alert">
+            {errorMsg}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  const progressPct = Math.round((completedCount / CKD_FEATURE_ORDER.length) * 100)
   const isRestartDialog = confirmDialogMode === 'restart'
-  const isResultDialog = currentStep === WIZARD_STEP_RESULT
+  const isResultView = Boolean(predictionResult && submittedPayload)
 
   const dialogProps = isRestartDialog
     ? {
-        title: 'Bạn muốn bắt đầu kiểm tra lại từ đầu?',
+        title: 'Bạn muốn nhập lại đánh giá mới?',
         description:
-          '8 chỉ số và kết quả hiện tại trên màn hình sẽ được xóa để bạn nhập lại lần kiểm tra mới.',
+          'Toàn bộ 8 chỉ số và kết quả hiện tại sẽ được xóa để bạn nhập hồ sơ kiểm tra mới.',
         cancelLabel: 'Giữ kết quả hiện tại',
-        confirmLabel: 'Xóa và kiểm tra lại',
+        confirmLabel: 'Xóa và kiểm tra mới',
       }
-    : isResultDialog
+    : isResultView
       ? {
           title: 'Bạn muốn quay về trang chủ?',
           description:
-            'Kết quả hiện tại chưa được lưu vào sổ theo dõi (nếu bạn chưa bấm nút Lưu) và sẽ đóng lại khi bạn quay về trang chủ.',
-          cancelLabel: 'Ở lại màn hình kết quả',
+            'Kết quả hiện tại chỉ lưu khi bạn chủ động bấm nút Lưu vào lịch sử theo dõi.',
+          cancelLabel: 'Ở lại trang kết quả',
           confirmLabel: 'Quay về trang chủ',
         }
       : {}
 
   return (
-    <div className={`wizard-shell ${embedded ? 'wizard-shell--embedded' : ''}`}>
-      {!embedded && (
-        <a href="#wizard-main" className="skip-link">
-          Chuyển đến nội dung kiểm tra
-        </a>
-      )}
-
+    <div className={`clinical-shell ${embedded ? 'clinical-shell--embedded' : ''}`}>
       {!embedded && (
         <header className="wizard-topbar no-print">
           <div className="container wizard-topbar-inner">
             <div className="wizard-brand">
               <span className="brand-mark brand-mark--sm" aria-hidden="true">
-                <HeartPulseIcon size={20} />
+                <img
+                  src="/logo.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                />
               </span>
               <div className="wizard-brand-text">
                 <span className="wizard-brand-title">KidneyCare</span>
-                <span className="wizard-brand-sub">Kiểm tra chỉ số từng bước</span>
+                <span className="wizard-brand-sub">Khai báo chỉ số lâm sàng</span>
               </div>
             </div>
-
-            <div className="wizard-topbar-actions">
-              {onOpenHistory && (
-                <button
-                  type="button"
-                  className="btn btn-secondary wizard-history-btn"
-                  onClick={onOpenHistory}
-                >
-                  Lịch sử theo dõi
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-secondary wizard-exit-btn"
-                aria-label="Thoát về trang chủ"
-                onClick={handleRequestExit}
-              >
-                <span className="wizard-exit-label-full">Thoát về trang chủ</span>
-                <span className="wizard-exit-label-short" aria-hidden="true">
-                  Thoát
-                </span>
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn btn-secondary wizard-exit-btn"
+              onClick={handleRequestExit}
+            >
+              Thoát về trang chủ
+            </button>
           </div>
         </header>
       )}
@@ -375,504 +613,415 @@ export function AssessmentWizard({
         onConfirm={handleConfirmDialog}
       />
 
-      <main id="wizard-main" className="wizard-main">
-        <div
-          className={`wizard-container ${
-            currentStep === WIZARD_STEP_RESULT ? 'wizard-container--result' : ''
-          }`.trim()}
-        >
-          {embedded &&
-            currentStep !== WIZARD_STEP_RESULT &&
-            (assessmentMode === 'quick' || currentStep !== WIZARD_STEP_INTRO) && (
-            <div
-              className="wizard-embedded-modebar no-print"
-              role="tablist"
-              aria-label="Chuyển đổi hình thức kiểm tra"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={assessmentMode === 'quick'}
-                disabled={isSubmitting}
-                className={`wizard-embedded-tab ${
-                  assessmentMode === 'quick' ? 'is-active' : ''
-                }`}
-                onClick={() => setAssessmentMode('quick')}
-              >
-                Kiểm tra nhanh qua triệu chứng
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={assessmentMode === 'deep'}
-                disabled={isSubmitting}
-                className={`wizard-embedded-tab ${
-                  assessmentMode === 'deep' ? 'is-active' : ''
-                }`}
-                onClick={() => setAssessmentMode('deep')}
-              >
-                Phân tích chi tiết qua 8 chỉ số
-              </button>
+      {isResultView && predictionResult && submittedPayload ? (
+        <div className="clinical-result-wrap">
+          <AssessmentResult
+            result={predictionResult}
+            submittedPayload={submittedPayload}
+            gender={gender || undefined}
+            headingRef={resultHeadingRef}
+            onRequestRestart={handleRequestRestart}
+            onRequestExitHome={handleRequestExit}
+            onOpenHistory={onOpenHistory}
+          />
+        </div>
+      ) : (
+        <div className="clinical-page">
+          {/* A. Thanh Tiêu đề & Chuyển đổi Chế độ */}
+          <div className="clinical-topbar no-print">
+            <div className="clinical-topbar-title-group">
+              <h1 className="clinical-title">Đánh giá nguy cơ bệnh thận mạn</h1>
+              <p className="clinical-subtitle">
+                {assessmentMode === 'deep'
+                  ? 'Điền trực tiếp 8 chỉ số từ phiếu khám để hệ thống phân tích nguy cơ và ước tính eGFR.'
+                  : 'Chọn nhanh triệu chứng và tiền sử cá nhân khi bạn chưa có phiếu xét nghiệm.'}
+              </p>
             </div>
-          )}
+
+            <div className="clinical-topbar-controls">
+              <div
+                className="clinical-segmented"
+                role="tablist"
+                aria-label="Chọn chế độ đánh giá"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={assessmentMode === 'deep'}
+                  disabled={isSubmitting}
+                  className={`clinical-seg-btn ${
+                    assessmentMode === 'deep' ? 'is-active' : ''
+                  }`}
+                  onClick={() => setAssessmentMode('deep')}
+                >
+                  Phân tích 8 chỉ số xét nghiệm
+                </button>
+                <button
+                  type="button"
+                  id="btn-switch-quick-mode"
+                  role="tab"
+                  aria-selected={assessmentMode === 'quick'}
+                  disabled={isSubmitting}
+                  className={`clinical-seg-btn ${
+                    assessmentMode === 'quick' ? 'is-active' : ''
+                  }`}
+                  onClick={() => setAssessmentMode('quick')}
+                >
+                  Sàng lọc nhanh triệu chứng
+                </button>
+              </div>
+            </div>
+          </div>
 
           {assessmentMode === 'quick' ? (
             <QuickScreeningFlow
-              onBackToModeSelect={() => {
-                setAssessmentMode('deep')
-                window.scrollTo({ top: 0, behavior: 'auto' })
-              }}
               onSwitchToDeepAssessment={() => {
                 setAssessmentMode('deep')
-                setStepDirection('forward')
-                dispatch({ type: 'START_QUESTIONS' })
+                window.scrollTo({ top: 0, behavior: 'smooth' })
               }}
               onOpenHistory={onOpenHistory}
             />
           ) : (
-            <>
-              {currentStep >= 0 && currentStep <= WIZARD_STEP_REVIEW && (
-                <AssessmentProgress
-                  currentStepIndex={currentStep}
-                  totalQuestions={TOTAL_WIZARD_QUESTIONS}
-                  completedCount={completedCount}
-                  currentLabel={
-                    currentField ? currentField.shortLabel : 'Kiểm tra lại thông tin'
-                  }
-                  isReview={currentStep === WIZARD_STEP_REVIEW}
-                  currentPhase={currentField?.phase}
-                />
-              )}
-
-              {/* Màn hình giới thiệu ngắn + Chọn luồng đánh giá */}
-              {currentStep === WIZARD_STEP_INTRO && (
-                <section
-                  key="wizard-intro"
-                  className="wizard-panel view-transition-enter"
-                  aria-labelledby="wizard-intro-heading"
-                >
-                  <h1
-                    id="wizard-intro-heading"
-                    ref={stepHeadingRef}
-                    tabIndex={-1}
-                    className="wizard-heading"
-                  >
-                    Chọn cách kiểm tra sức khỏe thận phù hợp với bạn
-                  </h1>
-
-                  <p className="wizard-lead">
-                    Nếu đã có phiếu xét nghiệm máu và nước tiểu, bạn sẽ nhập 8 câu hỏi
-                    ngắn chia thành 3 nhóm. Bạn luôn có thể quay lại sửa mà không bị mất
-                    thông tin đã điền.
-                  </p>
-
-                  <div className="mode-selector-block">
-                    <p className="mode-selector-title">Chọn hình thức kiểm tra:</p>
-                    <div
-                      className="mode-selector-grid"
-                      role="group"
-                      aria-label="Chọn hình thức kiểm tra"
-                    >
-                      <button
-                        type="button"
-                        className="mode-card is-active"
-                        aria-pressed="true"
-                        onClick={() => setAssessmentMode('deep')}
-                      >
-                        <span className="mode-card-tag">Khi đã có phiếu xét nghiệm</span>
-                        <span className="mode-card-name">
-                          Phân tích chi tiết qua 8 chỉ số
-                        </span>
-                        <span className="mode-card-desc">
-                          Phù hợp khi bạn có kết quả khám sức khỏe, giúp ước tính mức độ
-                          nguy cơ và giải thích những chỉ số ảnh hưởng chính.
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        id="btn-switch-quick-mode"
-                        className="mode-card"
-                        aria-pressed="false"
-                        onClick={() => {
-                          setAssessmentMode('quick')
-                          window.scrollTo({ top: 0, behavior: 'auto' })
-                        }}
-                      >
-                        <span className="mode-card-tag">Chưa cần phiếu xét nghiệm</span>
-                        <span className="mode-card-name">
-                          Kiểm tra nhanh qua triệu chứng
-                        </span>
-                        <span className="mode-card-desc">
-                          Dành cho người chưa đi xét nghiệm: trả lời nhanh về tuổi, huyết
-                          áp và các dấu hiệu thường gặp để nhận gợi ý chăm sóc phù hợp.
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    className="preset-bar"
-                    role="group"
-                    aria-label="Dùng thử bằng ví dụ mẫu"
-                  >
-                    <span className="preset-bar-label">Hoặc xem thử ví dụ mẫu:</span>
-                    {SAMPLE_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        data-preset-id={preset.id}
-                        className={`preset-btn ${
-                          preset.id === 'high_risk' ? 'preset-btn--elevated' : ''
-                        }`}
-                        title={preset.description}
-                        onClick={() => {
-                          setGender('male')
-                          setGenderError(null)
-                          setStepDirection('forward')
-                          dispatch({ type: 'LOAD_SAMPLE_PRESET', values: preset.values })
-                        }}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="wizard-research-box" role="note">
-                    <strong>Lưu ý y khoa:</strong> Trợ lý đánh giá nguy cơ chỉ cung cấp
-                    thông tin tham khảo giúp bạn chăm sóc sức khỏe chủ động,{' '}
-                    <strong>không thay thế việc thăm khám và chẩn đoán của bác sĩ</strong>.
-                  </div>
-
-                  <ul className="wizard-intro-list">
-                    <li>Hệ thống không tự điền sẵn con số hay tự chọn Có/Không thay bạn.</li>
-                    <li>
-                      Thông tin sức khỏe của bạn luôn được giữ riêng tư và chỉ lưu lại để
-                      theo dõi về sau khi bạn chủ động bấm nút lưu.
-                    </li>
-                    <li>
-                      Nếu chưa cầm phiếu xét nghiệm trên tay, bạn hãy chọn mục Kiểm tra
-                      nhanh qua triệu chứng ở trên.
-                    </li>
-                  </ul>
-
-                  <div className="wizard-actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={handleRequestExit}
-                    >
-                      Quay lại trang chủ
-                    </button>
-                    <div className="wizard-actions-right">
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => {
-                          setStepDirection('forward')
-                          dispatch({ type: 'START_QUESTIONS' })
-                        }}
-                      >
-                        <span>Bắt đầu kiểm tra</span>
-                        <ArrowRightIcon size={20} />
-                      </button>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* Màn hình 8 câu hỏi chuyên biệt (hỗ trợ cả chế độ chỉnh sửa trực tiếp từ Review) */}
-              {currentField && currentFieldName && (
-                <section
-                  key={`wizard-step-${currentStep}`}
-                  className={`wizard-panel ${
-                    stepDirection === 'backward'
-                      ? 'wizard-step-backward'
-                      : 'wizard-step-forward'
-                  }`}
-                  aria-labelledby="wizard-step-heading"
-                >
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      handleNextOrSaveQuestion()
-                    }}
-                    noValidate
-                  >
-                    {editingFromReview && (
-                      <p className="wizard-edit-badge">
-                        Đang chỉnh sửa trực tiếp từ màn hình kiểm tra lại
-                      </p>
-                    )}
-
-                    <h1
-                      id="wizard-step-heading"
-                      ref={stepHeadingRef}
-                      tabIndex={-1}
-                      className="wizard-heading"
-                    >
-                      {currentField.questionTitle}
-                    </h1>
-
-                    {currentStep === 0 && !editingFromReview && (
-                      <div
-                        className="preset-bar"
-                        role="group"
-                        aria-label="Dùng thử bằng ví dụ mẫu"
-                      >
-                        <span className="preset-bar-label">Xem thử ví dụ:</span>
-                        {SAMPLE_PRESETS.map((preset) => (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            className={`preset-btn ${
-                              preset.id === 'high_risk' ? 'preset-btn--elevated' : ''
-                            }`}
-                            onClick={() => {
-                              setGender('male')
-                              setGenderError(null)
-                              setStepDirection('forward')
-                              dispatch({
-                                type: 'LOAD_SAMPLE_PRESET',
-                                values: preset.values,
-                              })
-                            }}
-                          >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                {currentFieldName === 'al' ? (
-                  <AlbuminField
-                    field={currentField}
-                    guide={INDICATOR_GUIDES.al}
-                    value={formValues.al}
-                    error={errors.al}
-                    uciConfirmed={Boolean(uciConfirmed.al)}
-                    uciError={uciErrors.al}
-                    isUnknown={Boolean(unknownFields.al)}
-                    onChange={(value) =>
-                      dispatch({ type: 'CHANGE_VALUE', fieldName: 'al', value })
-                    }
-                    onUciConfirmChange={(confirmed) =>
-                      dispatch({
-                        type: 'SET_UCI_CONFIRMED',
-                        fieldName: 'al',
-                        confirmed,
-                      })
-                    }
-                    onToggleUnknown={() =>
-                      dispatch({ type: 'TOGGLE_UNKNOWN', fieldName: 'al' })
-                    }
-                  />
-                ) : currentField.kind === 'yes_no' ? (
-                  <YesNoField
-                    field={currentField}
-                    guide={INDICATOR_GUIDES[currentFieldName]}
-                    value={formValues[currentFieldName]}
-                    error={errors[currentFieldName]}
-                    isUnknown={Boolean(unknownFields[currentFieldName])}
-                    onSelectValue={(value) =>
-                      dispatch({
-                        type: 'CHANGE_VALUE',
-                        fieldName: currentFieldName,
-                        value,
-                      })
-                    }
-                    onSelectUnknown={() =>
-                      dispatch({
-                        type: 'SET_UNKNOWN',
-                        fieldName: currentFieldName,
-                        isUnknown: true,
-                      })
-                    }
-                  />
-                ) : (
-                  <NumberField
-                    field={currentField}
-                    guide={INDICATOR_GUIDES[currentFieldName]}
-                    value={formValues[currentFieldName]}
-                    error={errors[currentFieldName]}
-                    warning={warnings[currentFieldName]}
-                    warningError={warningConfirmErrors[currentFieldName]}
-                    warningConfirmed={Boolean(confirmedWarnings[currentFieldName])}
-                    uciConfirmed={Boolean(uciConfirmed[currentFieldName])}
-                    uciError={uciErrors[currentFieldName]}
-                    isUnknown={Boolean(unknownFields[currentFieldName])}
-                    onChange={(value) =>
-                      dispatch({
-                        type: 'CHANGE_VALUE',
-                        fieldName: currentFieldName,
-                        value,
-                      })
-                    }
-                    onConfirmWarningChange={(confirmed) =>
-                      dispatch({
-                        type: 'SET_WARNING_CONFIRMED',
-                        fieldName: currentFieldName,
-                        confirmed,
-                      })
-                    }
-                    onUciConfirmChange={(confirmed) =>
-                      dispatch({
-                        type: 'SET_UCI_CONFIRMED',
-                        fieldName: currentFieldName,
-                        confirmed,
-                      })
-                    }
-                    onToggleUnknown={() =>
-                      dispatch({
-                        type: 'TOGGLE_UNKNOWN',
-                        fieldName: currentFieldName,
-                      })
-                    }
-                  />
-                )}
-
-                {currentFieldName === 'age' && (
-                  <div
-                    className="wizard-gender-block"
-                    role="radiogroup"
-                    aria-labelledby="gender-group-label"
-                  >
-                    <p id="gender-group-label" className="wizard-gender-title">
-                      Giới tính sinh học
-                    </p>
-                    <p className="wizard-gender-hint">
-                      Dùng để tính chỉ số lọc cầu thận ước tính (eGFR) chính xác hơn theo
-                      chuẩn y khoa.
-                    </p>
-                    <div className="wizard-gender-grid">
-                      <label
-                        id="gender-option-male"
-                        className={`wizard-radio-card ${
-                          gender === 'male' ? 'is-selected' : ''
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="biological_sex"
-                          value="male"
-                          checked={gender === 'male'}
-                          onChange={() => {
-                            setGender('male')
-                            setGenderError(null)
-                          }}
-                          className="wizard-radio-input"
-                        />
-                        <span>Nam</span>
-                      </label>
-                      <label
-                        id="gender-option-female"
-                        className={`wizard-radio-card ${
-                          gender === 'female' ? 'is-selected' : ''
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="biological_sex"
-                          value="female"
-                          checked={gender === 'female'}
-                          onChange={() => {
-                            setGender('female')
-                            setGenderError(null)
-                          }}
-                          className="wizard-radio-input"
-                        />
-                        <span>Nữ</span>
-                      </label>
-                    </div>
-                    {genderError && (
-                      <div id="gender-error-msg" className="wizard-error" role="alert">
-                        {genderError}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="wizard-actions">
+            <form
+              id="clinical-intake-form"
+              onSubmit={handleAnalyzeSubmit}
+              noValidate
+              className="clinical-form-root"
+            >
+              {/* Hàng thao tác nạp dữ liệu mẫu tinh gọn */}
+              <div className="clinical-preset-row no-print">
+                <span className="clinical-preset-hint">Điền thử nhanh:</span>
+                <div className="clinical-preset-actions">
                   <button
                     type="button"
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      setStepDirection('backward')
-                      dispatch({ type: 'PREVIOUS_STEP' })
-                    }}
+                    data-preset-id="healthy"
+                    disabled={isSubmitting}
+                    className="clinical-ghost-btn"
+                    onClick={() => applyPreset('healthy')}
                   >
-                    {editingFromReview ? 'Hủy sửa' : 'Quay lại'}
+                    <CheckCircleIcon size={15} />
+                    <span>Nạp mẫu: Khỏe mạnh</span>
                   </button>
-                  <div className="wizard-actions-right">
-                    <button type="submit" className="btn btn-primary">
-                      <span>
-                        {editingFromReview
-                          ? 'Lưu thay đổi'
-                          : currentStep === TOTAL_WIZARD_QUESTIONS - 1
-                            ? 'Xem lại thông tin'
-                            : 'Tiếp tục'}
-                      </span>
-                      <ArrowRightIcon size={20} />
+                  <button
+                    type="button"
+                    data-preset-id="high_risk"
+                    disabled={isSubmitting}
+                    className="clinical-ghost-btn clinical-ghost-btn--warn"
+                    onClick={() => applyPreset('high_risk')}
+                  >
+                    <HeartPulseIcon size={15} />
+                    <span>Nạp mẫu: Nguy cơ cao</span>
+                  </button>
+                  {hasAnyInput && (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      className="clinical-ghost-btn clinical-ghost-btn--muted"
+                      onClick={clearAllInputs}
+                    >
+                      <CloseIcon size={14} />
+                      <span>Xóa trắng</span>
                     </button>
-                  </div>
+                  )}
                 </div>
-              </form>
-            </section>
-          )}
+              </div>
 
-          {/* Màn hình Review tích hợp FastAPI */}
-          {currentStep === WIZARD_STEP_REVIEW && (
-            <AssessmentReview
-              animClassName="wizard-step-forward"
-              formValues={formValues}
-              gender={gender || undefined}
-              unknownFields={unknownFields}
-              confirmedWarnings={confirmedWarnings}
-              uciConfirmed={uciConfirmed}
-              finalConfirmed={finalConfirmed}
-              finalConfirmError={finalConfirmError}
-              reviewErrors={errors}
-              isSubmitting={isSubmitting}
-              apiError={apiError}
-              apiNotice={apiNotice}
-              headingRef={stepHeadingRef}
-              onEditField={(fieldName, stepIndex) => {
-                abortInFlightRequest()
-                setStepDirection('backward')
-                dispatch({ type: 'START_DIRECT_EDIT', fieldName, stepIndex })
-              }}
-              onFinalConfirmChange={(checked) => {
-                if (!checked) abortInFlightRequest()
-                dispatch({ type: 'SET_FINAL_CONFIRMED', checked })
-              }}
-              onBackToLastQuestion={() => {
-                abortInFlightRequest()
-                setStepDirection('backward')
-                dispatch({ type: 'BACK_TO_LAST_QUESTION' })
-              }}
-              onConfirmSubmit={handleConfirmAndSubmit}
-              onCancelSubmit={handleCancelSubmit}
-            />
-          )}
+              {/* B. Bố cục 2 cột bất đối xứng (8/4) */}
+              <div className="clinical-grid">
+                <div className="clinical-main">
+                  {/* Nhóm 1: Thông tin nền & Huyết áp */}
+                  <section className="clinical-card" aria-labelledby="group-1-title">
+                    <div className="clinical-card-head">
+                      <span className="clinical-step-tag">Nhóm 1</span>
+                      <h2 id="group-1-title" className="clinical-card-title">
+                        Thông tin nền &amp; Huyết áp
+                      </h2>
+                    </div>
 
-          {/* Màn hình kết quả phân loại mô hình (Bước 7.5) */}
-          {currentStep === WIZARD_STEP_RESULT &&
-            predictionResult &&
-            submittedPayload && (
-              <AssessmentResult
-                result={predictionResult}
-                submittedPayload={submittedPayload}
-                gender={gender || undefined}
-                headingRef={stepHeadingRef}
-                onRequestRestart={handleRequestRestart}
-                onRequestExitHome={handleRequestExit}
-                onOpenHistory={onOpenHistory}
-              />
-            )}
-            </>
+                    <div className="clinical-fields-grid">
+                      {renderNumberInput('age')}
+                      {renderNumberInput('bp')}
+                    </div>
+
+                    <div className="clinical-gender-row">
+                      <div className="clinical-field-label">
+                        <span>Giới tính sinh học</span>
+                        <span className="clinical-field-opt">
+                          Tùy chọn · Dùng tính eGFR (CKD-EPI 2021)
+                        </span>
+                      </div>
+                      <div
+                        className="clinical-toggle-group clinical-toggle-group--compact"
+                        role="group"
+                        aria-label="Giới tính sinh học"
+                      >
+                        <button
+                          id="gender-option-male"
+                          type="button"
+                          disabled={isSubmitting}
+                          aria-pressed={gender === 'male'}
+                          className={`clinical-toggle-btn ${
+                            gender === 'male' ? 'is-selected' : ''
+                          }`}
+                          onClick={() =>
+                            setGender((prev) => (prev === 'male' ? '' : 'male'))
+                          }
+                        >
+                          Nam
+                        </button>
+                        <button
+                          id="gender-option-female"
+                          type="button"
+                          disabled={isSubmitting}
+                          aria-pressed={gender === 'female'}
+                          className={`clinical-toggle-btn ${
+                            gender === 'female' ? 'is-selected' : ''
+                          }`}
+                          onClick={() =>
+                            setGender((prev) =>
+                              prev === 'female' ? '' : 'female'
+                            )
+                          }
+                        >
+                          Nữ
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Nhóm 2: Tiền sử bệnh lý nền */}
+                  <section className="clinical-card" aria-labelledby="group-2-title">
+                    <div className="clinical-card-head">
+                      <span className="clinical-step-tag">Nhóm 2</span>
+                      <h2 id="group-2-title" className="clinical-card-title">
+                        Tiền sử bệnh lý nền
+                      </h2>
+                    </div>
+
+                    <div className="clinical-fields-grid">
+                      {renderYesNoToggle('htn')}
+                      {renderYesNoToggle('dm')}
+                    </div>
+                  </section>
+
+                  {/* Nhóm 3: Chỉ số xét nghiệm máu & nước tiểu */}
+                  <section className="clinical-card" aria-labelledby="group-3-title">
+                    <div className="clinical-card-head">
+                      <span className="clinical-step-tag clinical-step-tag--sky">
+                        Nhóm 3
+                      </span>
+                      <h2 id="group-3-title" className="clinical-card-title">
+                        Chỉ số xét nghiệm máu &amp; nước tiểu
+                      </h2>
+                    </div>
+
+                    <div className="clinical-fields-grid">
+                      {renderNumberInput('sc')}
+                      {renderNumberInput('bgr')}
+                      {renderNumberInput('hemo')}
+                    </div>
+
+                    <div id="clinical-field-al" className="clinical-field clinical-al-block">
+                      <div className="clinical-field-label">
+                        <span>Albumin niệu</span>
+                        <span className="clinical-field-code">AL · Thang 0–5</span>
+                      </div>
+
+                      <div
+                        className={`clinical-al-grid ${fieldErrors.al ? 'has-error' : ''}`}
+                        role="radiogroup"
+                        aria-label="Mức Albumin niệu từ 0 đến 5"
+                      >
+                        {ALBUMIN_LEVELS.map((lvl, idx) => {
+                          const selected = formValues.al === lvl.value
+                          return (
+                            <button
+                              key={lvl.value}
+                              id={idx === 0 ? 'clinical-input-al' : undefined}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              disabled={isSubmitting}
+                              className={`clinical-al-pill ${
+                                selected ? 'is-selected' : ''
+                              } ${
+                                selected && lvl.value !== '0'
+                                  ? 'is-selected-warn'
+                                  : ''
+                              }`}
+                              onClick={() => {
+                                markFieldTouched('al')
+                                updateFieldValue('al', lvl.value)
+                              }}
+                            >
+                              <span className="clinical-al-title">{lvl.title}</span>
+                              <span className="clinical-al-sub">{lvl.sub}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <p className="clinical-ref-hint">
+                        {CLINICAL_FIELD_META.al.referenceHint}
+                      </p>
+
+                      {fieldErrors.al && (
+                        <p className="clinical-field-error" role="alert">
+                          {fieldErrors.al}
+                        </p>
+                      )}
+                    </div>
+                  </section>
+
+                  {apiError && (
+                    <div className="clinical-api-error" role="alert">
+                      <strong>Không thể phân tích lúc này:</strong> {apiError}
+                    </div>
+                  )}
+                </div>
+
+                {/* Cột phụ bên phải (Sticky Live Clinical Summary Card) */}
+                <aside className="clinical-aside" aria-label="Tóm tắt khai báo lâm sàng">
+                  <div ref={summaryCardRef} className="clinical-summary-card">
+                    <div className="clinical-summary-head">
+                      <h2 className="clinical-summary-title">Tóm tắt hồ sơ</h2>
+                      <span className="clinical-progress-badge">
+                        {completedCount} / {CKD_FEATURE_ORDER.length} chỉ số đã nhập
+                      </span>
+                    </div>
+
+                    <div
+                      className="clinical-progress-track"
+                      role="progressbar"
+                      aria-valuenow={completedCount}
+                      aria-valuemin={0}
+                      aria-valuemax={CKD_FEATURE_ORDER.length}
+                      aria-label="Tiến độ nhập 8 chỉ số lâm sàng"
+                    >
+                      <div
+                        className="clinical-progress-fill"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+
+                    <ul className="clinical-summary-list">
+                      {SUMMARY_DISPLAY_ORDER.map((field) => {
+                        const raw = formValues[field]
+                        const filled = raw.trim() !== ''
+                        const meta = CLINICAL_FIELD_META[field]
+                        const outOfRange = filled && meta.isOutOfRange(raw)
+                        const hasError = Boolean(fieldErrors[field])
+
+                        return (
+                          <li key={field} className="clinical-summary-item">
+                            <span className="clinical-summary-name">
+                              {meta.displayLabel}{' '}
+                              <span className="clinical-summary-code">
+                                ({meta.shortCode})
+                              </span>
+                            </span>
+
+                            <span
+                              className={`clinical-summary-val ${
+                                !filled
+                                  ? 'is-empty'
+                                  : hasError
+                                    ? 'is-error'
+                                    : ''
+                              }`}
+                            >
+                              {outOfRange && !hasError && (
+                                <span
+                                  className="clinical-amber-dot"
+                                  title="Ngoài ngưỡng tham chiếu thông thường"
+                                  aria-label="Ngoài ngưỡng tham chiếu"
+                                />
+                              )}
+                              <span>{formatSummaryDisplayValue(field, raw)}</span>
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+
+                    {gender && (
+                      <div className="clinical-summary-sex">
+                        <span>Giới tính tính eGFR:</span>
+                        <strong>{gender === 'female' ? 'Nữ' : 'Nam'}</strong>
+                      </div>
+                    )}
+
+                    <div className="clinical-summary-cta-wrap">
+                      <button
+                        id="clinical-submit-btn"
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="clinical-submit-btn"
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <span className="clinical-btn-spinner" aria-hidden="true" />
+                            <span>Đang phân tích dữ liệu...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Phân tích &amp; Dự báo nguy cơ</span>
+                            <ArrowRightIcon size={18} />
+                          </>
+                        )}
+                      </button>
+
+                      {isSubmitting && (
+                        <button
+                          type="button"
+                          className="clinical-cancel-btn"
+                          onClick={handleCancelSubmit}
+                        >
+                          Hủy phân tích
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="clinical-summary-note">
+                      <ShieldCheckIcon size={15} />
+                      <span>
+                        Dữ liệu chỉ dùng để phân tích tham khảo, không thay thế chẩn đoán của
+                        bác sĩ.
+                      </span>
+                    </p>
+                  </div>
+                </aside>
+              </div>
+
+              {/* Thanh nút cố định đáy màn hình trên Mobile (< 1024px) */}
+              <div
+                className={`clinical-mobile-submit-bar no-print ${
+                  summaryInView && assessmentMode === 'deep' ? 'is-hidden' : ''
+                }`.trim()}
+                aria-hidden={summaryInView && assessmentMode === 'deep'}
+              >
+                <div className="clinical-mobile-submit-meta">
+                  <span className="clinical-mobile-submit-count">
+                    {completedCount}/8 chỉ số
+                  </span>
+                  <span className="clinical-mobile-submit-sub">Đã sẵn sàng kiểm tra</span>
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || (summaryInView && assessmentMode === 'deep')}
+                  tabIndex={summaryInView && assessmentMode === 'deep' ? -1 : undefined}
+                  className="clinical-submit-btn clinical-submit-btn--mobile"
+                >
+                  <span>
+                    {isSubmitting ? 'Đang phân tích...' : 'Phân tích & Dự báo nguy cơ'}
+                  </span>
+                  {!isSubmitting && <ArrowRightIcon size={17} />}
+                </button>
+              </div>
+            </form>
           )}
         </div>
-      </main>
+      )}
     </div>
   )
 }

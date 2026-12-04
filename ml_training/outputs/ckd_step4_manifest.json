@@ -1,7 +1,7 @@
 {
   "version": "CKD-8-RF-step4-2026",
   "filename": "ckd_step4_ckd-8_rf.joblib",
-  "sha256": "32cd3b16f836e0b8d120a66a5ba979eeff7642f5131df6e982c0502b65b22168",
+  "sha256": "500dc9a9f0615ee09cec1e05c1d649511edb61f9771c083da854648f4aaf39b8",
   "sklearn_version": "1.6.1",
   "threshold": 0.35,
   "features": [

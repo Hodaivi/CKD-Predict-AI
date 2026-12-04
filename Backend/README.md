@@ -1,4 +1,4 @@
-# CKD Predict AI — Backend, Bước 6
+# CKD Predict AI — Backend
 
 **Mục đích:** Backend FastAPI nghiên cứu cho mô hình **CKD-8 + Random Forest** đã lưu ở Bước 4 và đánh giá ở Bước 5. Không dùng để chẩn đoán bệnh.
 

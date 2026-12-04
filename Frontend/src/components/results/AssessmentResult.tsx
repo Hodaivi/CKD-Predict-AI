@@ -12,7 +12,12 @@ import type {
   CkdPredictPayload,
   CkdPredictResponse,
 } from '../../types/ckd.ts'
-import { CheckCircleIcon, ShieldCheckIcon } from '../Icons.tsx'
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  ShieldCheckIcon,
+} from '../Icons.tsx'
+import { evaluateClinicalRedFlags } from '../../utils/clinicalRedFlags.ts'
 import { SpatialCard3D } from '../spatial/SpatialCard3D.tsx'
 import './AssessmentResult.css'
 import { EgfrCard } from './EgfrCard.tsx'
@@ -32,6 +37,17 @@ interface AssessmentResultProps {
 
 function formatVietnameseNumber(num: number): string {
   return String(num).replace('.', ',')
+}
+
+const PRINT_REFERENCE_RANGES: Record<CkdFieldName, string> = {
+  age: 'Người trưởng thành',
+  bp: '60 – 89 mmHg (tâm trương)',
+  al: 'Mức 0 (Âm tính)',
+  bgr: '70 – 140 mg/dL',
+  sc: '0,6 – 1,3 mg/dL',
+  hemo: '12,0 – 17,5 g/dL',
+  htn: 'Không',
+  dm: 'Không',
 }
 
 function formatPayloadFieldValue(
@@ -68,10 +84,22 @@ export function AssessmentResult({
   const [savedRecordId, setSavedRecordId] = useState<number | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [inputsExpanded, setInputsExpanded] = useState(false)
+  const [evaluatedAtText] = useState(() =>
+    new Date().toLocaleString('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  )
+
+  const redFlags = evaluateClinicalRedFlags(submittedPayload)
+  const redFlagFieldSet = new Set(redFlags.map((flag) => flag.field))
 
   const isCkdGroup = result.predicted_group === 'ckd'
   const score = result.probability_model_ckd
-  const riskPercent = Math.round(score * 100)
+  const riskPercentText = (score * 100).toFixed(1).replace('.', ',')
   const riskTone: 'low' | 'mid' | 'high' =
     score < result.decision_threshold ? 'low' : score < 0.65 ? 'mid' : 'high'
 
@@ -169,6 +197,45 @@ export function AssessmentResult({
 
   return (
     <div className="result-panel" aria-labelledby="result-heading">
+      {/* Đầu trang chuyên dụng cho bản in A4 / xuất PDF */}
+      <div className="print-report-header">
+        <div className="print-report-brand">
+          <img
+            src="/logo.png"
+            alt="KidneyCare"
+            width={40}
+            height={40}
+            className="print-report-logo"
+          />
+          <div>
+            <p className="print-report-kicker">
+              PHIẾU SÀNG LỌC NGUY CƠ BỆNH THẬN MẠN — KIDNEYCARE
+            </p>
+            <h2 className="print-report-title">
+              Tóm tắt Đánh giá Sức khỏe Thận (CKD-8)
+            </h2>
+          </div>
+        </div>
+        <div className="print-report-meta">
+          <div>
+            <strong>Ngày đánh giá:</strong> {evaluatedAtText}
+          </div>
+          <div>
+            <strong>Người kiểm tra:</strong>{' '}
+            {user ? `${user.full_name} (${user.email})` : 'Khách sử dụng nhanh'}
+          </div>
+          {gender && (
+            <div>
+              <strong>Giới tính tính eGFR:</strong>{' '}
+              {gender === 'female' ? 'Nữ' : 'Nam'}
+            </div>
+          )}
+          <div>
+            <strong>Mô hình:</strong> {result.model_version}
+          </div>
+        </div>
+      </div>
+
       {/* Tiêu đề trang Kết quả */}
       <header className="result-header reveal-block reveal-delay-0">
         <div className="result-eyebrow-row">
@@ -187,6 +254,52 @@ export function AssessmentResult({
           Kết quả phân tích sức khỏe thận của bạn
         </h1>
       </header>
+
+      {/* Cảnh báo ngưỡng nguy hiểm cấp tính (Clinical Red-Flag Alerts) */}
+      {redFlags.length > 0 && (
+        <section
+          id="clinical-redflag-banner"
+          className="result-redflag-banner reveal-block reveal-delay-0"
+          role="alert"
+          aria-labelledby="redflag-banner-heading"
+        >
+          <div className="result-redflag-head">
+            <span className="result-redflag-icon" aria-hidden="true">
+              <AlertTriangleIcon size={22} />
+            </span>
+            <div>
+              <span className="result-redflag-badge">
+                Cảnh báo lâm sàng cấp thiết ({redFlags.length} chỉ số vượt ngưỡng)
+              </span>
+              <h2 id="redflag-banner-heading" className="result-redflag-title">
+                Ghi nhận chỉ số ở mức nguy cơ cao cần được nhân viên y tế kiểm tra sớm
+              </h2>
+            </div>
+          </div>
+
+          <ul className="result-redflag-list">
+            {redFlags.map((flag) => (
+              <li key={flag.id} className="result-redflag-item">
+                <div className="result-redflag-item-top">
+                  <strong>{flag.title}</strong>
+                  <span className="result-redflag-value-pill">
+                    {flag.measuredValue} · {flag.thresholdText}
+                  </span>
+                </div>
+                <p className="result-redflag-detail">{flag.detail}</p>
+                <p className="result-redflag-action">
+                  <strong>Khuyến nghị:</strong> {flag.actionHint}
+                </p>
+              </li>
+            ))}
+          </ul>
+
+          <p className="result-redflag-disclaimer">
+            Lưu ý: Cảnh báo quy tắc an toàn và kết quả AI chỉ mang tính hỗ trợ sàng lọc
+            tham khảo, không thay thế thăm khám và xử trí trực tiếp của bác sĩ.
+          </p>
+        </section>
+      )}
 
       {/* Hàng 1: Tổng quan Nguy cơ (7 cột) & Chỉ số eGFR (5 cột) */}
       <div
@@ -231,8 +344,8 @@ export function AssessmentResult({
             </h3>
             <p className="result-overview-text">
               {isCkdGroup
-                ? `Mức ước tính ${riskPercent}% cho thấy có một số chỉ số đáng lưu ý cần bác sĩ Nội hoặc Thận – Tiết niệu xem trực tiếp. Kết quả này chỉ giúp tham khảo sớm, không phải kết luận chẩn đoán.`
-                : `Mức ước tính ${riskPercent}% hiện chưa ghi nhận dấu hiệu nguy cơ nổi bật từ 8 chỉ số vừa nhập. Hãy duy trì lối sống lành mạnh và thăm khám định kỳ cùng bác sĩ.`}
+                ? `Mức ước tính ${riskPercentText}% cho thấy có một số chỉ số đáng lưu ý cần bác sĩ Nội hoặc Thận – Tiết niệu xem trực tiếp. Kết quả này chỉ giúp tham khảo sớm, không phải kết luận chẩn đoán.`
+                : `Mức ước tính ${riskPercentText}% hiện chưa ghi nhận dấu hiệu nguy cơ nổi bật từ 8 chỉ số vừa nhập. Hãy duy trì lối sống lành mạnh và thăm khám định kỳ cùng bác sĩ.`}
             </p>
           </div>
         </SpatialCard3D>
@@ -275,7 +388,7 @@ export function AssessmentResult({
             className="btn result-btn-print"
             onClick={handlePrint}
           >
-            In / Xuất phiếu kết quả PDF
+            In / Tải phiếu kết quả (PDF)
           </button>
 
           <button
@@ -450,6 +563,44 @@ export function AssessmentResult({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Bảng 8 chỉ số kèm ngưỡng tham chiếu dành riêng cho bản in A4 */}
+      <section
+        className="print-lab-table-section"
+        aria-label="Bảng 8 chỉ số xét nghiệm và ngưỡng tham chiếu"
+      >
+        <h2 className="print-section-title">
+          Bảng tổng hợp 8 chỉ số lâm sàng &amp; Ngưỡng tham chiếu
+        </h2>
+        <table className="print-lab-table">
+          <thead>
+            <tr>
+              <th>Chỉ số</th>
+              <th>Giá trị đã nhập</th>
+              <th>Ngưỡng tham chiếu bình thường</th>
+              <th>Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CKD_FEATURE_ORDER.map((fieldName) => {
+              const cfg = ASSESSMENT_FIELD_MAP[fieldName]
+              const isRedFlag = redFlagFieldSet.has(fieldName)
+              return (
+                <tr key={fieldName}>
+                  <td>{cfg.label}</td>
+                  <td>
+                    <strong>{formatPayloadFieldValue(fieldName, submittedPayload)}</strong>
+                  </td>
+                  <td>{PRINT_REFERENCE_RANGES[fieldName]}</td>
+                  <td>
+                    {isRedFlag ? 'Vượt ngưỡng cảnh báo cấp thiết' : 'Theo dõi tham khảo'}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       </section>
 
       {/* Hàng 3c: Khung miễn trừ trách nhiệm y tế nền trung tính ở dưới cùng */}

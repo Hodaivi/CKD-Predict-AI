@@ -1,5 +1,7 @@
 # CKD Predict AI – Báo cáo rà soát cuối dự án (Giai đoạn 7.7 – Audit Ban Đầu)
 
+> **Cập nhật trạng thái sau Audit (2026-12-04):** Tài liệu bên dưới là bản chụp lịch sử tại mốc **2026-11-29** (khi kho mã nguồn vẫn mang tên cũ `CKD_Predict_AI_Backend_Buoc6` / `ckd-predict-frontend`). Sau thời điểm này, các điểm tồn đọng `AUD-01..08` trong audit đã được xử lý và dự án đã hoàn tất các nâng cấp Giai đoạn 8 (hợp nhất thư mục `d:\CKD_Predict_AI`, CSDL MySQL/PostgreSQL/SQLite, Auth JWT/Google/SMTP, eGFR + XAI Saabas + Red-Flags, tái thiết kế Top Header & Biểu mẫu 1 trang, Trợ lý AI Gemini `/api/chat`, hiệu chỉnh xác suất Platt Scaling với SHA-256 `500dc9a9f0615ee09cec1e05c1d649511edb61f9771c083da854648f4aaf39b8`, và loại bỏ OCR). Xem trạng thái hiện hành tại [PROJECT_CURRENT_STATUS.md](./PROJECT_CURRENT_STATUS.md) và [FINAL_HANDOVER_REPORT.md](./FINAL_HANDOVER_REPORT.md).
+
 - **Ngày thực hiện audit:** 2026-11-29
 - **Vai trò:** Senior Full-stack Engineer, Software Auditor & Technical Project Reviewer
 - **Phạm vi lượt rà soát này:** Kiểm tra workspace thực tế, đối chiếu tài liệu, Source Code Audit, xác minh chạy cục bộ, chạy lại kiểm thử và lập báo cáo đề xuất (**chưa chỉnh sửa mã nguồn/tài liệu khác, chưa đóng gói ZIP** theo đúng quy tắc PHẦN 8 & PHẦN 10).
